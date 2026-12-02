@@ -2,9 +2,10 @@
 Unsupervised patterned-fabric defect detection
 (after Hamdi et al., "Unsupervised Patterned Fabric Defect Detection using
 Texture Filtering and K-Means clustering").
+Results go to ./results/ (mirroring the dataset's subfolders) with a summary.csv.
 """
-
 import argparse
+import csv
 import sys
 from pathlib import Path
 
@@ -35,7 +36,6 @@ def _period_from_profile(profile, frac=0.05):
     if len(ac_peaks) == 0:
         raise RuntimeError("Could not estimate the pattern period; pass --period H W.")
     return int(ac_peaks[0]), smooth, peaks
-
 
 def estimate_period(img, frac=0.05):
     """Return (period_rows, period_cols). R(k) averages along rows -> vertical period."""
@@ -77,13 +77,11 @@ def classify_blocks(filtered, ph, pw, min_diff=1e-3):
     defective = labels & (diff > min_diff)   # guard against flagging clean images
     return defective, meds, diff
 
-
 def draw_result(gray_u8, defective, ph, pw):
     vis = cv2.cvtColor(gray_u8, cv2.COLOR_GRAY2BGR)
     for i, j in zip(*np.nonzero(defective)):
         cv2.rectangle(vis, (j * pw, i * ph), ((j + 1) * pw, (i + 1) * ph), (255, 0, 0), 1)
     return vis
-
 
 def detect(path, period=None, std_win=3, median_win=3, min_diff=1e-3, lowess_frac=0.05):
     gray = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
@@ -99,7 +97,8 @@ def detect(path, period=None, std_win=3, median_win=3, min_diff=1e-3, lowess_fra
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("input", help="image file or folder of images")
+    ap.add_argument("input", nargs="?", default=".",
+                    help="image file or folder of images, searched recursively (default: current folder)")
     ap.add_argument("--out", default="results", help="output folder (default: results)")
     ap.add_argument("--period", nargs=2, type=int, metavar=("ROWS", "COLS"),
                     help="pattern period in pixels; skips automatic estimation")
@@ -112,22 +111,44 @@ def main():
     args = ap.parse_args()
 
     src = Path(args.input)
-    files = sorted(p for p in src.iterdir() if p.suffix.lower() in IMG_EXT) if src.is_dir() else [src]
+    out = Path(args.out).resolve()
+    if src.is_dir():
+        files = sorted(p for p in src.rglob("*")
+                       if p.suffix.lower() in IMG_EXT and out not in p.resolve().parents)
+    else:
+        files = [src]
+        src = src.parent
     if not files:
-        sys.exit("No images found.")
-    out = Path(args.out)
+        sys.exit(f"No images found in {args.input}")
     out.mkdir(parents=True, exist_ok=True)
 
+    rows = []
     for f in files:
-        r = detect(f, tuple(args.period) if args.period else None,
-                   args.std_win, args.median_win, args.min_diff, args.lowess_frac)
+        rel = f.relative_to(src)
+        try:
+            r = detect(f, tuple(args.period) if args.period else None,
+                       args.std_win, args.median_win, args.min_diff, args.lowess_frac)
+        except Exception as e:           # one bad image should not stop the run
+            print(f"{rel}: FAILED ({e})")
+            rows.append([str(rel), "", "", "", "error"])
+            continue
         ph, pw = r["period"]
         n_def, n_tot = int(r["defective"].sum()), r["defective"].size
-        print(f"{f.name}: period {ph}x{pw}, {n_def}/{n_tot} blocks defective "
-              f"-> {'DEFECTIVE' if n_def else 'defect-free'}")
-        vis = draw_result(r["gray"], r["defective"], ph, pw)
-        cv2.imwrite(str(out / f"{f.stem}_detected.png"), vis)
-        cv2.imwrite(str(out / f"{f.stem}_filtered.png"), (r["filtered"] * 255).astype(np.uint8))
+        verdict = "defective" if n_def else "defect-free"
+        print(f"{rel}: period {ph}x{pw}, {n_def}/{n_tot} blocks defective -> {verdict}")
+        rows.append([str(rel), f"{ph}x{pw}", n_def, n_tot, verdict])
+
+        dst = out / rel.parent
+        dst.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(dst / f"{f.stem}_detected.png"), draw_result(r["gray"], r["defective"], ph, pw))
+        cv2.imwrite(str(dst / f"{f.stem}_filtered.png"), (r["filtered"] * 255).astype(np.uint8))
+
+    with open(out / "summary.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["image", "period", "defective_blocks", "total_blocks", "verdict"])
+        w.writerows(rows)
+    n_bad = sum(r[4] == "defective" for r in rows)
+    print(f"\n{len(rows)} images processed, {n_bad} flagged defective. Summary: {out / 'summary.csv'}")
 
 
 if __name__ == "__main__":
