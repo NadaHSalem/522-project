@@ -150,6 +150,63 @@ def fig_example(rows, data, key, seed, out):
     plt.close(fig)
 
 
+def fig_maps(npz, data, out):
+    """The example image, then for each bank its anomaly map (patch distance divided by that
+    bank's threshold, one shared colour scale) with the tile scores printed underneath."""
+    z = np.load(npz)
+    stem = str(z["image"]).split("/", 1)[1]
+    gray = cv2.imread(str(Path(data) / "Defect_images" / f"{stem}.png"), cv2.IMREAD_GRAYSCALE)
+    mask = np.zeros(gray.shape, np.uint8)
+    for mp in sorted((Path(data) / "Mask_images").glob(f"{stem}_mask*.png")):
+        mask |= (cv2.imread(str(mp), cv2.IMREAD_GRAYSCALE) > 127).astype(np.uint8)
+    n = len(z["base_scores"])
+    gray, mask = gray[:, :n * TILE], mask[:, :n * TILE]
+    mx = np.linspace(0, n, mask.shape[1])
+    my = np.linspace(0, 1, mask.shape[0])
+    maps = {v: np.concatenate(list(z[f"{v}_maps"] / z[f"{v}_thr"]), axis=1) for v in NAMES}
+    tiles = {v: z[f"{v}_scores"] / z[f"{v}_thr"] for v in NAMES}
+    vmax = max(float(m.max()) for m in maps.values())
+
+    fig, axes = plt.subplots(5, 1, figsize=(7.1, 2.75),
+                             gridspec_kw=dict(height_ratios=[1.3, 1.3, 0.32, 1.3, 0.32]))
+    axes[0].imshow(gray, cmap="gray", aspect="auto", extent=(0, n, 1, 0), vmin=0, vmax=255)
+    axes[0].set_ylabel("Image", rotation=0, ha="right", va="center")
+    im = None
+    for (ax_map, ax_num), var in zip(((axes[1], axes[2]), (axes[3], axes[4])), ("base", "indomain")):
+        im = ax_map.imshow(maps[var], cmap="Blues", vmin=0, vmax=vmax, aspect="auto",
+                           extent=(0, n, 1, 0), interpolation="bilinear")
+        ax_map.set_ylabel(NAMES[var], rotation=0, ha="right", va="center")
+        for t in range(n):
+            flagged = tiles[var][t] >= 1
+            if flagged:
+                ax_map.add_patch(Rectangle((t + 0.03, 0.03), 0.94, 0.94, fill=False, edgecolor=INK, lw=1.3))
+            ax_num.text(t + 0.5, 0.45, f"{tiles[var][t]:.2f}", ha="center", va="center", fontsize=6.5,
+                        color=INK, fontweight="bold" if flagged else "normal")
+        ax_num.set_xlim(0, n)
+        ax_num.set_ylim(0, 1)
+    axes[0].contour(mx, my, mask, levels=[0.5], colors=[ORANGE], linewidths=1.0)
+    cols = np.where(mask.any(0))[0]
+    xc = (cols.min() + cols.max() + 1) / 2 / TILE                   # defect centre, in tile units
+    for ax in (axes[1], axes[3]):     # mark the defect above each map instead of covering the map
+        ax.plot([xc], [0.0], marker="v", ms=5, color=ORANGE, mec="white", mew=0.6, clip_on=False, zorder=5)
+    for ax in (axes[0], axes[1], axes[3]):
+        for t in range(1, n):
+            ax.axvline(t, color="white", lw=0.4, alpha=0.7)
+    for ax in axes:
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+    fig.subplots_adjust(hspace=0.06, right=0.9)
+    cax = fig.add_axes([0.915, 0.14, 0.012, 0.52])
+    cb = fig.colorbar(im, cax=cax)
+    cb.outline.set_visible(False)
+    cb.ax.tick_params(labelsize=6.5, length=2)
+    cb.set_label("Patch distance / threshold", fontsize=7)
+    fig.savefig(out)
+    plt.close(fig)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scores", required=True, help="tile_scores.csv written by variants.py")
@@ -157,13 +214,17 @@ def main():
     ap.add_argument("--out", default="figures")
     ap.add_argument("--example", default="D/0069_023_02", help="defective image for fig_example")
     ap.add_argument("--example-seed", default="0")
+    ap.add_argument("--maps", help="npz from export_maps.py; if given, fig_example shows the anomaly maps")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     rows = load(args.scores)
     fig_roc(rows, out / "fig_roc.pdf")
     fig_scores(rows, out / "fig_scores.pdf")
-    fig_example(rows, args.data, args.example, args.example_seed, out / "fig_example.pdf")
+    if args.maps:
+        fig_maps(args.maps, args.data, out / "fig_example.pdf")
+    else:
+        fig_example(rows, args.data, args.example, args.example_seed, out / "fig_example.pdf")
     for f in ("fig_roc", "fig_scores", "fig_example"):
         print(out / f"{f}.pdf")
 
