@@ -17,3 +17,6 @@ typing_extensions==4.16.0
 tzdata==2026.6
 wrapt==2.6.0.dev1
 scikit-image==0.26.0
+torch>=2.0
+torchvision>=0.15
+matplotlib>=3.7
