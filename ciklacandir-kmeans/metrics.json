@@ -1,0 +1,231 @@
+{
+  "block32_levels256": {
+    "pixel_roc_auc": 0.5601550886152127,
+    "pixel_pr_auc": 0.0025540297338518775,
+    "image_roc_auc": 0.5078281814532316,
+    "image_roc_auc_95ci": [
+      0.4321995393177582,
+      0.5859988348170804
+    ],
+    "image_pr_auc": 0.43811991414813845,
+    "tile_roc_auc": 0.6844521739130435,
+    "tile_pr_auc": 0.07270728950890641,
+    "block_level": {
+      "accuracy": 0.6372784166719614,
+      "recall": 0.47987851176917234,
+      "precision": 0.006923068496752073,
+      "f1": 0.013649223592423817,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        159850,
+        90657,
+        685,
+        632
+      ]
+    },
+    "image_level": {
+      "accuracy": 0.4291497975708502,
+      "recall": 1.0,
+      "precision": 0.4291497975708502,
+      "f1": 0.6005665722379604,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        0,
+        141,
+        0,
+        106
+      ]
+    },
+    "fraction_of_blocks_flagged": 0.36251111887667575,
+    "fraction_of_blocks_truly_defective": 0.005229843064997776
+  },
+  "block16_levels8": {
+    "pixel_roc_auc": 0.5417213626973317,
+    "pixel_pr_auc": 0.0031305049037947327,
+    "image_roc_auc": 0.602569249297471,
+    "image_roc_auc_95ci": [
+      0.5321891646566794,
+      0.6744637984424822
+    ],
+    "image_pr_auc": 0.589165418955888,
+    "tile_roc_auc": 0.5398811594202899,
+    "tile_pr_auc": 0.06067496043603696,
+    "block_level": {
+      "accuracy": 0.6186563845164159,
+      "recall": 0.4821325648414986,
+      "precision": 0.0043566800691652256,
+      "f1": 0.008635328973515917,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        621507,
+        382335,
+        1797,
+        1673
+      ]
+    },
+    "image_level": {
+      "accuracy": 0.4291497975708502,
+      "recall": 1.0,
+      "precision": 0.4291497975708502,
+      "f1": 0.6005665722379604,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        0,
+        141,
+        0,
+        106
+      ]
+    },
+    "fraction_of_blocks_flagged": 0.38122051559000586,
+    "fraction_of_blocks_truly_defective": 0.003444811538033896
+  },
+  "block16_levels256": {
+    "pixel_roc_auc": 0.5300393224331138,
+    "pixel_pr_auc": 0.002704674138738746,
+    "image_roc_auc": 0.4702261474642045,
+    "image_roc_auc_95ci": [
+      0.39207408395105814,
+      0.5434064244678444
+    ],
+    "image_pr_auc": 0.4171453574636674,
+    "tile_roc_auc": 0.6893115942028986,
+    "tile_pr_auc": 0.08038767143136603,
+    "block_level": {
+      "accuracy": 0.6331980558158743,
+      "recall": 0.42420749279538905,
+      "precision": 0.003989613994004737,
+      "f1": 0.00790488362851343,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        636356,
+        367486,
+        1998,
+        1472
+      ]
+    },
+    "image_level": {
+      "accuracy": 0.4291497975708502,
+      "recall": 1.0,
+      "precision": 0.4291497975708502,
+      "f1": 0.6005665722379604,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        0,
+        141,
+        0,
+        106
+      ]
+    },
+    "fraction_of_blocks_flagged": 0.36627976237749577,
+    "fraction_of_blocks_truly_defective": 0.003444811538033896
+  },
+  "block32_levels8": {
+    "pixel_roc_auc": 0.5834729194788577,
+    "pixel_pr_auc": 0.0041819061083022396,
+    "image_roc_auc": 0.5469021811856014,
+    "image_roc_auc_95ci": [
+      0.47010377412355825,
+      0.6193240974169224
+    ],
+    "image_pr_auc": 0.5299460995094598,
+    "tile_roc_auc": 0.5889434782608696,
+    "tile_pr_auc": 0.060769053536508646,
+    "block_level": {
+      "accuracy": 0.6313258466230384,
+      "recall": 0.4874715261958998,
+      "precision": 0.0069175071114559086,
+      "f1": 0.013641434262948208,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        158341,
+        92166,
+        675,
+        642
+      ]
+    },
+    "image_level": {
+      "accuracy": 0.4291497975708502,
+      "recall": 1.0,
+      "precision": 0.4291497975708502,
+      "f1": 0.6005665722379604,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        0,
+        141,
+        0,
+        106
+      ]
+    },
+    "fraction_of_blocks_flagged": 0.36854310947328295,
+    "fraction_of_blocks_truly_defective": 0.005229843064997776
+  },
+  "block64_levels8": {
+    "pixel_roc_auc": 0.5009998420445141,
+    "pixel_pr_auc": 0.002121063908429659,
+    "image_roc_auc": 0.5512511708818413,
+    "image_roc_auc_95ci": [
+      0.4685573043541451,
+      0.6300186230763201
+    ],
+    "image_pr_auc": 0.6382688395121425,
+    "tile_roc_auc": 0.5363550724637681,
+    "tile_pr_auc": 0.0547276743498256,
+    "block_level": {
+      "accuracy": 0.6482305101975984,
+      "recall": 0.4165232358003442,
+      "precision": 0.010975554446913692,
+      "f1": 0.02138753866548829,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        40568,
+        21807,
+        339,
+        242
+      ]
+    },
+    "image_level": {
+      "accuracy": 0.4291497975708502,
+      "recall": 1.0,
+      "precision": 0.4291497975708502,
+      "f1": 0.6005665722379604,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        0,
+        141,
+        0,
+        106
+      ]
+    },
+    "fraction_of_blocks_flagged": 0.3502287311773302,
+    "fraction_of_blocks_truly_defective": 0.009228667640892052
+  },
+  "block64_levels256": {
+    "pixel_roc_auc": 0.6193063400097504,
+    "pixel_pr_auc": 0.0027175891293708303,
+    "image_roc_auc": 0.6807172487622106,
+    "image_roc_auc_95ci": [
+      0.6130731227415315,
+      0.749322351217003
+    ],
+    "image_pr_auc": 0.6703039785893408,
+    "tile_roc_auc": 0.6470753623188406,
+    "tile_pr_auc": 0.06645032375885142,
+    "block_level": {
+      "accuracy": 0.6452919499332868,
+      "recall": 0.4578313253012048,
+      "precision": 0.011937887083744726,
+      "f1": 0.02326903730918952,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        40359,
+        22016,
+        315,
+        266
+      ]
+    },
+    "image_level": {
+      "accuracy": 0.4291497975708502,
+      "recall": 1.0,
+      "precision": 0.4291497975708502,
+      "f1": 0.6005665722379604,
+      "confusion_matrix[tn,fp,fn,tp]": [
+        0,
+        141,
+        0,
+        106
+      ]
+    },
+    "fraction_of_blocks_flagged": 0.3539297286994091,
+    "fraction_of_blocks_truly_defective": 0.009228667640892052
+  },
+  "headline_setting": "block32_levels256"
+}
