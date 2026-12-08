@@ -1,0 +1,70 @@
+{
+  "patch_level": {
+    "n_samples": 784,
+    "n_negative": 744,
+    "n_positive": 40,
+    "accuracy": 0.9030612244897959,
+    "balanced_accuracy": 0.7123655913978495,
+    "precision": 0.2631578947368421,
+    "recall": 0.5,
+    "specificity": 0.9247311827956989,
+    "f1": 0.3448275862068966,
+    "macro_f1": 0.6462429942053767,
+    "confusion_matrix": [
+      [
+        688,
+        56
+      ],
+      [
+        20,
+        20
+      ]
+    ],
+    "roc_auc": 0.8111559139784946,
+    "average_precision": 0.46257387456486765,
+    "experiment": "E1",
+    "level": "patch",
+    "patch_label_rule": "0 pixels=clean; 1-3=ambiguous/excluded; >= 4=defective",
+    "ambiguous_patches_excluded": 0,
+    "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+  },
+  "image_level": {
+    "n_samples": 49,
+    "n_negative": 28,
+    "n_positive": 21,
+    "accuracy": 0.8367346938775511,
+    "balanced_accuracy": 0.8214285714285714,
+    "precision": 0.8823529411764706,
+    "recall": 0.7142857142857143,
+    "specificity": 0.9285714285714286,
+    "f1": 0.7894736842105263,
+    "macro_f1": 0.8280701754385965,
+    "confusion_matrix": [
+      [
+        26,
+        2
+      ],
+      [
+        6,
+        15
+      ]
+    ],
+    "roc_auc": 0.903061224489796,
+    "average_precision": 0.9032207060948994,
+    "experiment": "E1",
+    "level": "image",
+    "aggregation": "maximum patch decision score",
+    "decision_threshold": 0.963952613202669,
+    "threshold_calibration": {
+      "method": "out_of_fold_normal_image_quantile",
+      "target_false_positive_rate": 0.05,
+      "calibration_images": 195,
+      "normal_images": 112,
+      "quantile": 0.95,
+      "threshold": 0.963952613202669,
+      "folds": 5,
+      "random_state": 91
+    },
+    "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+  }
+}

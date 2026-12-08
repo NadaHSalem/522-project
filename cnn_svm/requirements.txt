@@ -1,0 +1,7 @@
+numpy
+pandas
+Pillow
+scipy
+scikit-learn
+torch
+torchvision

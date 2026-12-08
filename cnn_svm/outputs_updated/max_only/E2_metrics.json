@@ -1,0 +1,605 @@
+{
+  "experiment": "leave_one_fabric_type_out",
+  "folds": {
+    "00": {
+      "patch_level": {
+        "n_samples": 432,
+        "n_negative": 423,
+        "n_positive": 9,
+        "accuracy": 0.9097222222222222,
+        "balanced_accuracy": 0.5189125295508275,
+        "precision": 0.03125,
+        "recall": 0.1111111111111111,
+        "specificity": 0.9267139479905437,
+        "f1": 0.04878048780487805,
+        "macro_f1": 0.5006964407432652,
+        "confusion_matrix": [
+          [
+            392,
+            31
+          ],
+          [
+            8,
+            1
+          ]
+        ],
+        "roc_auc": 0.42316784869976354,
+        "average_precision": 0.030001684814572178,
+        "experiment": "E2_fabric_00",
+        "level": "patch",
+        "patch_label_rule": "0 pixels=clean; 1-3=ambiguous/excluded; >= 4=defective",
+        "ambiguous_patches_excluded": 0,
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "image_level": {
+        "n_samples": 27,
+        "n_negative": 20,
+        "n_positive": 7,
+        "accuracy": 0.7777777777777778,
+        "balanced_accuracy": 0.5714285714285714,
+        "precision": 1.0,
+        "recall": 0.14285714285714285,
+        "specificity": 1.0,
+        "f1": 0.25,
+        "macro_f1": 0.5597826086956521,
+        "confusion_matrix": [
+          [
+            20,
+            0
+          ],
+          [
+            6,
+            1
+          ]
+        ],
+        "roc_auc": 0.39285714285714285,
+        "average_precision": 0.36101255886970174,
+        "experiment": "E2_fabric_00",
+        "level": "image",
+        "aggregation": "maximum patch decision score",
+        "decision_threshold": 1.2186420382464171,
+        "threshold_calibration": {
+          "method": "out_of_fold_normal_image_quantile",
+          "target_false_positive_rate": 0.05,
+          "calibration_images": 217,
+          "normal_images": 120,
+          "quantile": 0.95,
+          "threshold": 1.2186420382464171,
+          "folds": 5,
+          "random_state": 69
+        },
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "status": "completed",
+      "test_images": 27
+    },
+    "01": {
+      "patch_level": {
+        "n_samples": 512,
+        "n_negative": 484,
+        "n_positive": 28,
+        "accuracy": 0.951171875,
+        "balanced_accuracy": 0.7386363636363636,
+        "precision": 0.56,
+        "recall": 0.5,
+        "specificity": 0.9772727272727273,
+        "f1": 0.5283018867924528,
+        "macro_f1": 0.7512776169286672,
+        "confusion_matrix": [
+          [
+            473,
+            11
+          ],
+          [
+            14,
+            14
+          ]
+        ],
+        "roc_auc": 0.6869834710743801,
+        "average_precision": 0.5459388091759454,
+        "experiment": "E2_fabric_01",
+        "level": "patch",
+        "patch_label_rule": "0 pixels=clean; 1-3=ambiguous/excluded; >= 4=defective",
+        "ambiguous_patches_excluded": 0,
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "image_level": {
+        "n_samples": 32,
+        "n_negative": 20,
+        "n_positive": 12,
+        "accuracy": 0.65625,
+        "balanced_accuracy": 0.5583333333333333,
+        "precision": 0.6666666666666666,
+        "recall": 0.16666666666666666,
+        "specificity": 0.95,
+        "f1": 0.26666666666666666,
+        "macro_f1": 0.5210884353741496,
+        "confusion_matrix": [
+          [
+            19,
+            1
+          ],
+          [
+            10,
+            2
+          ]
+        ],
+        "roc_auc": 0.7291666666666666,
+        "average_precision": 0.6971534663066921,
+        "experiment": "E2_fabric_01",
+        "level": "image",
+        "aggregation": "maximum patch decision score",
+        "decision_threshold": 1.0485921863763275,
+        "threshold_calibration": {
+          "method": "out_of_fold_normal_image_quantile",
+          "target_false_positive_rate": 0.05,
+          "calibration_images": 212,
+          "normal_images": 120,
+          "quantile": 0.95,
+          "threshold": 1.0485921863763275,
+          "folds": 5,
+          "random_state": 74
+        },
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "status": "completed",
+      "test_images": 32
+    },
+    "02": {
+      "patch_level": {
+        "n_samples": 928,
+        "n_negative": 890,
+        "n_positive": 38,
+        "accuracy": 0.853448275862069,
+        "balanced_accuracy": 0.49532820816085155,
+        "precision": 0.03773584905660377,
+        "recall": 0.10526315789473684,
+        "specificity": 0.8853932584269663,
+        "f1": 0.05555555555555555,
+        "macro_f1": 0.4880581516095535,
+        "confusion_matrix": [
+          [
+            788,
+            102
+          ],
+          [
+            34,
+            4
+          ]
+        ],
+        "roc_auc": 0.4709934949733885,
+        "average_precision": 0.03937368621526889,
+        "experiment": "E2_fabric_02",
+        "level": "patch",
+        "patch_label_rule": "0 pixels=clean; 1-3=ambiguous/excluded; >= 4=defective",
+        "ambiguous_patches_excluded": 0,
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "image_level": {
+        "n_samples": 58,
+        "n_negative": 20,
+        "n_positive": 38,
+        "accuracy": 0.3275862068965517,
+        "balanced_accuracy": 0.4631578947368421,
+        "precision": 0.3333333333333333,
+        "recall": 0.02631578947368421,
+        "specificity": 0.9,
+        "f1": 0.04878048780487805,
+        "macro_f1": 0.26439024390243904,
+        "confusion_matrix": [
+          [
+            18,
+            2
+          ],
+          [
+            37,
+            1
+          ]
+        ],
+        "roc_auc": 0.28289473684210525,
+        "average_precision": 0.5531406206134548,
+        "experiment": "E2_fabric_02",
+        "level": "image",
+        "aggregation": "maximum patch decision score",
+        "decision_threshold": 1.065524534144295,
+        "threshold_calibration": {
+          "method": "out_of_fold_normal_image_quantile",
+          "target_false_positive_rate": 0.05,
+          "calibration_images": 186,
+          "normal_images": 120,
+          "quantile": 0.95,
+          "threshold": 1.065524534144295,
+          "folds": 5,
+          "random_state": 100
+        },
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "status": "completed",
+      "test_images": 58
+    },
+    "03": {
+      "patch_level": {
+        "n_samples": 800,
+        "n_negative": 711,
+        "n_positive": 89,
+        "accuracy": 0.84625,
+        "balanced_accuracy": 0.5055784699505365,
+        "precision": 0.13043478260869565,
+        "recall": 0.06741573033707865,
+        "specificity": 0.9437412095639943,
+        "f1": 0.08888888888888889,
+        "macro_f1": 0.502464922260144,
+        "confusion_matrix": [
+          [
+            671,
+            40
+          ],
+          [
+            83,
+            6
+          ]
+        ],
+        "roc_auc": 0.579734193018221,
+        "average_precision": 0.1435579062851049,
+        "experiment": "E2_fabric_03",
+        "level": "patch",
+        "patch_label_rule": "0 pixels=clean; 1-3=ambiguous/excluded; >= 4=defective",
+        "ambiguous_patches_excluded": 0,
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "image_level": {
+        "n_samples": 50,
+        "n_negative": 20,
+        "n_positive": 30,
+        "accuracy": 0.44,
+        "balanced_accuracy": 0.475,
+        "precision": 0.5625,
+        "recall": 0.3,
+        "specificity": 0.65,
+        "f1": 0.391304347826087,
+        "macro_f1": 0.4363929146537842,
+        "confusion_matrix": [
+          [
+            13,
+            7
+          ],
+          [
+            21,
+            9
+          ]
+        ],
+        "roc_auc": 0.5033333333333334,
+        "average_precision": 0.6187754931682411,
+        "experiment": "E2_fabric_03",
+        "level": "image",
+        "aggregation": "maximum patch decision score",
+        "decision_threshold": 0.7008099198454568,
+        "threshold_calibration": {
+          "method": "out_of_fold_normal_image_quantile",
+          "target_false_positive_rate": 0.05,
+          "calibration_images": 194,
+          "normal_images": 120,
+          "quantile": 0.95,
+          "threshold": 0.7008099198454568,
+          "folds": 5,
+          "random_state": 92
+        },
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "status": "completed",
+      "test_images": 50
+    },
+    "04": {
+      "patch_level": {
+        "n_samples": 480,
+        "n_negative": 468,
+        "n_positive": 12,
+        "accuracy": 0.95,
+        "balanced_accuracy": 0.5277777777777778,
+        "precision": 0.07142857142857142,
+        "recall": 0.08333333333333333,
+        "specificity": 0.9722222222222222,
+        "f1": 0.07692307692307693,
+        "macro_f1": 0.5256135727227804,
+        "confusion_matrix": [
+          [
+            455,
+            13
+          ],
+          [
+            11,
+            1
+          ]
+        ],
+        "roc_auc": 0.5665954415954416,
+        "average_precision": 0.11023107513045993,
+        "experiment": "E2_fabric_04",
+        "level": "patch",
+        "patch_label_rule": "0 pixels=clean; 1-3=ambiguous/excluded; >= 4=defective",
+        "ambiguous_patches_excluded": 0,
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "image_level": {
+        "n_samples": 30,
+        "n_negative": 20,
+        "n_positive": 10,
+        "accuracy": 0.7,
+        "balanced_accuracy": 0.55,
+        "precision": 1.0,
+        "recall": 0.1,
+        "specificity": 1.0,
+        "f1": 0.18181818181818182,
+        "macro_f1": 0.4990723562152134,
+        "confusion_matrix": [
+          [
+            20,
+            0
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "roc_auc": 0.49000000000000005,
+        "average_precision": 0.485462592962593,
+        "experiment": "E2_fabric_04",
+        "level": "image",
+        "aggregation": "maximum patch decision score",
+        "decision_threshold": 1.2994762537223457,
+        "threshold_calibration": {
+          "method": "out_of_fold_normal_image_quantile",
+          "target_false_positive_rate": 0.05,
+          "calibration_images": 214,
+          "normal_images": 120,
+          "quantile": 0.95,
+          "threshold": 1.2994762537223457,
+          "folds": 5,
+          "random_state": 72
+        },
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "status": "completed",
+      "test_images": 30
+    },
+    "05": {
+      "patch_level": {
+        "n_samples": 334,
+        "n_negative": 333,
+        "n_positive": 1,
+        "accuracy": 0.9491017964071856,
+        "balanced_accuracy": 0.47597597597597596,
+        "precision": 0.0,
+        "recall": 0.0,
+        "specificity": 0.9519519519519519,
+        "f1": 0.0,
+        "macro_f1": 0.4869431643625192,
+        "confusion_matrix": [
+          [
+            317,
+            16
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "roc_auc": 0.8588588588588588,
+        "average_precision": 0.020833333333333332,
+        "experiment": "E2_fabric_05",
+        "level": "patch",
+        "patch_label_rule": "0 pixels=clean; 1-3=ambiguous/excluded; >= 4=defective",
+        "ambiguous_patches_excluded": 0,
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "image_level": {
+        "n_samples": 21,
+        "n_negative": 20,
+        "n_positive": 1,
+        "accuracy": 0.9523809523809523,
+        "balanced_accuracy": 0.5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "specificity": 1.0,
+        "f1": 0.0,
+        "macro_f1": 0.4878048780487805,
+        "confusion_matrix": [
+          [
+            20,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "roc_auc": 0.55,
+        "average_precision": 0.1,
+        "experiment": "E2_fabric_05",
+        "level": "image",
+        "aggregation": "maximum patch decision score",
+        "decision_threshold": 1.1188311256366315,
+        "threshold_calibration": {
+          "method": "out_of_fold_normal_image_quantile",
+          "target_false_positive_rate": 0.05,
+          "calibration_images": 223,
+          "normal_images": 120,
+          "quantile": 0.95,
+          "threshold": 1.1188311256366315,
+          "folds": 5,
+          "random_state": 63
+        },
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "status": "completed",
+      "test_images": 21
+    },
+    "06": {
+      "patch_level": {
+        "n_samples": 416,
+        "n_negative": 409,
+        "n_positive": 7,
+        "accuracy": 0.9206730769230769,
+        "balanced_accuracy": 0.4682151589242054,
+        "precision": 0.0,
+        "recall": 0.0,
+        "specificity": 0.9364303178484108,
+        "f1": 0.0,
+        "macro_f1": 0.4793491864831039,
+        "confusion_matrix": [
+          [
+            383,
+            26
+          ],
+          [
+            7,
+            0
+          ]
+        ],
+        "roc_auc": 0.2832692979392246,
+        "average_precision": 0.012872424420646466,
+        "experiment": "E2_fabric_06",
+        "level": "patch",
+        "patch_label_rule": "0 pixels=clean; 1-3=ambiguous/excluded; >= 4=defective",
+        "ambiguous_patches_excluded": 0,
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "image_level": {
+        "n_samples": 26,
+        "n_negative": 20,
+        "n_positive": 6,
+        "accuracy": 0.6923076923076923,
+        "balanced_accuracy": 0.45,
+        "precision": 0.0,
+        "recall": 0.0,
+        "specificity": 0.9,
+        "f1": 0.0,
+        "macro_f1": 0.4090909090909091,
+        "confusion_matrix": [
+          [
+            18,
+            2
+          ],
+          [
+            6,
+            0
+          ]
+        ],
+        "roc_auc": 0.6833333333333333,
+        "average_precision": 0.3324314574314574,
+        "experiment": "E2_fabric_06",
+        "level": "image",
+        "aggregation": "maximum patch decision score",
+        "decision_threshold": 1.2676038533757208,
+        "threshold_calibration": {
+          "method": "out_of_fold_normal_image_quantile",
+          "target_false_positive_rate": 0.05,
+          "calibration_images": 218,
+          "normal_images": 120,
+          "quantile": 0.95,
+          "threshold": 1.2676038533757208,
+          "folds": 5,
+          "random_state": 68
+        },
+        "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions"
+      },
+      "status": "completed",
+      "test_images": 26
+    }
+  },
+  "mean_fold_metrics": {
+    "image_level": {
+      "accuracy": {
+        "mean": 0.6494718041947106,
+        "std": 0.2082222791604897,
+        "folds": 7
+      },
+      "balanced_accuracy": {
+        "mean": 0.509702828499821,
+        "std": 0.04971275012182044,
+        "folds": 7
+      },
+      "precision": {
+        "mean": 0.5089285714285714,
+        "std": 0.4200999424425236,
+        "folds": 7
+      },
+      "recall": {
+        "mean": 0.10511994271392766,
+        "std": 0.10918412989490972,
+        "folds": 7
+      },
+      "specificity": {
+        "mean": 0.9142857142857144,
+        "std": 0.12488089563755576,
+        "folds": 7
+      },
+      "f1": {
+        "mean": 0.16265281201654477,
+        "std": 0.15109380649706516,
+        "folds": 7
+      },
+      "macro_f1": {
+        "mean": 0.4539460494258468,
+        "std": 0.09759079590436814,
+        "folds": 7
+      },
+      "roc_auc": {
+        "mean": 0.5187978875760831,
+        "std": 0.15539216326210778,
+        "folds": 7
+      },
+      "average_precision": {
+        "mean": 0.44971088419316285,
+        "std": 0.20236358692821382,
+        "folds": 7
+      }
+    },
+    "patch_level": {
+      "accuracy": {
+        "mean": 0.911481035202079,
+        "std": 0.045064530122311715,
+        "folds": 7
+      },
+      "balanced_accuracy": {
+        "mean": 0.5329177834252198,
+        "std": 0.09321294109095885,
+        "folds": 7
+      },
+      "precision": {
+        "mean": 0.11869274329912441,
+        "std": 0.19979158263526528,
+        "folds": 7
+      },
+      "recall": {
+        "mean": 0.1238747618108943,
+        "std": 0.17199837221502204,
+        "folds": 7
+      },
+      "specificity": {
+        "mean": 0.9419608050395453,
+        "std": 0.030899348285502105,
+        "folds": 7
+      },
+      "f1": {
+        "mean": 0.11406427085212176,
+        "std": 0.1858819645492202,
+        "folds": 7
+      },
+      "macro_f1": {
+        "mean": 0.5334861507300047,
+        "std": 0.09720540581006683,
+        "folds": 7
+      },
+      "roc_auc": {
+        "mean": 0.5528003723084683,
+        "std": 0.18651925379868628,
+        "folds": 7
+      },
+      "average_precision": {
+        "mean": 0.12897270276790446,
+        "std": 0.19035990241170195,
+        "folds": 7
+      }
+    }
+  }
+}

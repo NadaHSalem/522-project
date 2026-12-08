@@ -1,0 +1,4 @@
+image,reason
+0100_025_08.png,fabric 08 is outside 00-06
+0106_010_03.png,empty ground-truth mask
+2608691-202020u\0018_00_01.png,unexpected normal-image filename

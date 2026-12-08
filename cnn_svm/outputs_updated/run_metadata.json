@@ -1,0 +1,41 @@
+{
+  "method": "AITEX-adapted patch-based ResNet101 fc1000 feature extraction with polynomial SVM classification, optional MPF preprocessing ablations, and OOF-calibrated max-patch image-level decisions",
+  "eligible_images": 244,
+  "normal_images": 140,
+  "defective_images": 104,
+  "patches": 3902,
+  "tile_size": 256,
+  "tile_stride": 256,
+  "partial_edge_tiles": "dropped",
+  "patch_label_rule": "0 mask pixels=clean; 1-3=ambiguous/excluded; >=4=defective",
+  "mask_pixel_threshold": 127,
+  "empty_mask_images_excluded": true,
+  "image_aggregation": "maximum patch decision score",
+  "threshold_calibration": "OOF normal-image score quantile",
+  "target_image_false_positive_rate": 0.05,
+  "calibration_folds_requested": 5,
+  "calibration_stratification": "binary image label; grouped by source image",
+  "repeated_cv_folds_requested": 5,
+  "repeated_cv_repeats": 2,
+  "repeated_cv_stratification": "binary image label; grouped by source image",
+  "e1_test_size": 0.2,
+  "random_state": 42,
+  "features": {
+    "raw": 1000,
+    "mean_only": 1000,
+    "max_only": 1000,
+    "mean_max": 2000
+  },
+  "svm": {
+    "kernel": "polynomial",
+    "degree": 3,
+    "C": 1.0,
+    "gamma": "scale",
+    "coef0": 1.0,
+    "class_weight": "balanced"
+  },
+  "python": "3.14.7",
+  "torch": "2.15.0+cpu",
+  "torchvision": "0.29.2+cpu",
+  "sklearn": "1.9.1"
+}
