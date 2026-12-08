@@ -1,51 +1,10 @@
 """
-K-means fabric defect detection exactly as in
+K-means fabric defect detection as in
 
   F. G. Yasar Ciklacandir, S. Utku, H. Ozdemir (2020). "An Unsupervised
   System Locally Seeking Fabric Defects" (Kumaslarda Hatayi Yerel Olarak
   Arayan Denetimsiz Bir Sistem). Tekstil ve Muhendis 27(120): 252-259.
   doi:10.7216/1300759920202712005
-
-evaluated on the AITEX dataset. Only the paper's GLCM pipeline is here:
-
-  1. 256x256 grey-level image.
-  2. Equal, non-overlapping blocks.
-  3. Per block: GLCM contrast, correlation, energy, homogeneity.
-  4. K-means, K=2, initial centres at the minimum and maximum feature
-     values, Euclidean distance, stop when the centres no longer move.
-  5. One cluster = defective blocks, the other = defect-free blocks.
-
-The method is unsupervised and has no training phase, so there is no
-train/test split: the method is run on every AITEX image and every image
-is scored.
-
-Things the paper does not state, and what is assumed here (ASSUMED):
-  * GLCM settings. The paper used MATLAB, so MATLAB's graycomatrix /
-    graycoprops definitions and default offset [0 1] are used, with 256
-    grey levels (--levels).
-  * Block size. The paper says "16 blocks of 32x32" and "64 blocks of
-    16x16", which do not add up to 256x256. Default: 64 blocks per
-    256x256 image (32x32 pixels), the layout the paper found best.
-    --sensitivity also runs the other readings.
-  * No feature scaling before k-means (none is mentioned).
-  * Which cluster is "defective": the smaller one.
-
-Things added because AITEX and the requested metrics need them (ADDED):
-  * AITEX images are 256x4096, so each is cut into sixteen 256x256
-    tiles and the paper's method is run on every tile separately.
-  * Accuracy, recall, precision and F1 use the paper's own output, the
-    cluster label of each block, with no threshold. They are reported per
-    block (the paper's unit) and per image (an image is called defective
-    if any of its blocks is in a defective cluster).
-  * ROC-AUC and PR-AUC need a continuous score, which the paper does not
-    have:
-      tile score  = Euclidean distance between the two final centres;
-      image score = the largest tile score;
-      block score = tile score if the block is in the defective cluster,
-                    otherwise 0.
-
-Needs: numpy, opencv-python-headless, scikit-learn.
-Usage: python ciklacandir_kmeans.py --data path/to/aitex-dataset --out results_ciklacandir
 """
 from __future__ import annotations
 
@@ -63,10 +22,6 @@ from sklearn.metrics import (accuracy_score, average_precision_score, confusion_
 SEED = 42
 TILE = 256
 
-
-# --------------------------------------------------------------------------
-# AITEX loading
-# --------------------------------------------------------------------------
 DEFECT_NAMES = {
     "002": "Broken end", "006": "Broken yarn", "010": "Broken pick",
     "016": "Weft curling", "019": "Fuzzyball", "022": "Cut selvage",
@@ -74,15 +29,13 @@ DEFECT_NAMES = {
     "029": "Contamination", "030": "Nep", "036": "Weft crack",
 }
 
-
-NAME_RE = re.compile(r"^(\d{4})_(\d{2,3})_(\d{2})")   # one file is named 0018_00_01.png
-
+NAME_RE = re.compile(r"^(\d{4})_(\d{2,3})_(\d{2})") 
 
 @dataclass
 class Sample:
     path: Path
     image_id: str
-    defect_code: str          # "000" = defect-free
+    defect_code: str
     fabric: str
     mask_paths: list = field(default_factory=list)
 
@@ -92,9 +45,6 @@ class Sample:
 
 
 def load_index(root: Path) -> list[Sample]:
-    """Find AITEX images anywhere under root. File names are
-    nnnn_ddd_ff.png (image id, defect code, fabric code); masks are in a
-    folder named like Mask_images as nnnn_ddd_ff_mask*.png."""
     masks: dict[str, list[Path]] = {}
     samples: list[Sample] = []
     for p in sorted(root.rglob("*")):
@@ -129,23 +79,13 @@ def read_mask(s: Sample, shape) -> np.ndarray:
         m |= mk > 127
     return m
 
-
-
-
-# --------------------------------------------------------------------------
-# Step 3: GLCM features per block (MATLAB graycomatrix/graycoprops)
-# --------------------------------------------------------------------------
 def glcm_features(img: np.ndarray, block: int, levels: int):
-    """(n_blocks, 4) = contrast, correlation, energy, homogeneity for every
-    block x block block of a grey image; offset [0 1] (right neighbour),
-    non-symmetric, normalised GLCM. Computed from the pixel pairs directly,
-    which is equivalent to building each block's levels x levels matrix."""
     H, W = img.shape
     gh, gw = H // block, W // block
     q = np.minimum((img[: gh * block, : gw * block].astype(np.int64) * levels) // 256, levels - 1)
     bid = (np.arange(gh * block)[:, None] // block) * gw + np.arange(gw * block)[None] // block
     a, b = q[:, :-1], q[:, 1:]
-    same = bid[:, :-1] == bid[:, 1:]                 # pairs must stay inside one block
+    same = bid[:, :-1] == bid[:, 1:]
     a, b, blk = a[same], b[same], bid[:, :-1][same]
     nb = gh * gw
     n = np.bincount(blk, minlength=nb).astype(float)
@@ -168,26 +108,19 @@ def glcm_features(img: np.ndarray, block: int, levels: int):
     energy = np.bincount(key_blk, weights=(cnt / n[key_blk]) ** 2, minlength=nb)
     return np.stack([contrast, correlation, energy, homogeneity], 1), (gh, gw)
 
-
-# --------------------------------------------------------------------------
-# Step 4: the paper's k-means
-# --------------------------------------------------------------------------
 def kmeans_k2(X: np.ndarray, max_iter: int = 1000):
-    C = np.stack([X.min(0), X.max(0)])               # initial centres: minimum and maximum
+    C = np.stack([X.min(0), X.max(0)])     
     lab = np.zeros(len(X), int)
     for _ in range(max_iter):
         lab = ((X[:, None, :] - C[None]) ** 2).sum(-1).argmin(1)
         new = np.stack([X[lab == k].mean(0) if (lab == k).any() else C[k] for k in range(2)])
-        if np.array_equal(new, C):                   # centres no longer move
+        if np.array_equal(new, C):
             break
         C = new
     return lab, C
 
 
 def run_image(img: np.ndarray, block: int, levels: int):
-    """Paper's method on each 256x256 tile. Returns the block label map
-    (True = defective cluster), block scores, the image score and the
-    per-tile scores."""
     F, (gh, gw) = glcm_features(img, block, levels)
     F = F.reshape(gh, gw, 4)
     n = TILE // block
@@ -197,8 +130,8 @@ def run_image(img: np.ndarray, block: int, levels: int):
     for t in range(gw // n):
         sl = slice(t * n, (t + 1) * n)
         lab, C = kmeans_k2(F[:, sl].reshape(-1, 4))
-        defect_k = np.bincount(lab, minlength=2).argmin()      # ASSUMED: smaller cluster
-        if (lab == lab[0]).all():                              # one cluster only: nothing flagged
+        defect_k = np.bincount(lab, minlength=2).argmin()      
+        if (lab == lab[0]).all():                              
             gap, is_def = 0.0, np.zeros(len(lab), bool)
         else:
             gap, is_def = float(np.linalg.norm(C[0] - C[1])), lab == defect_k
@@ -216,7 +149,6 @@ def upsample(a, block, shape):
 
 
 def tile_truth(mask, min_pixels=4):
-    """A 256x256 tile is defective if its mask has at least 4 defect pixels."""
     n = mask.shape[1] // TILE
     return np.array([mask[:, t * TILE:(t + 1) * TILE].sum() >= min_pixels for t in range(n)])
 
@@ -230,17 +162,15 @@ def hard_metrics(truth, pred):
 
 
 def evaluate(S, y, block, levels, stride=4):
-    """Run the paper's method on every image and score it. No split: the
-    method fits nothing, so every image is a test image."""
     img_score, img_pred = [], []
     py, ps, by, bp, ty, ts = [], [], [], [], [], []
     for s in S:
         img = read_gray(s.path)
         labels, scores, tscore, tiles = run_image(img, block, levels)
         img_score.append(tscore)
-        img_pred.append(int(labels.any()))            # paper's output: image has a defective block
+        img_pred.append(int(labels.any()))
         if s.label and not s.mask_paths:
-            continue                                  # defective image without a ground-truth mask
+            continue
         mask = read_mask(s, img.shape) if s.label else np.zeros(img.shape, bool)
         py.append(mask[::stride, ::stride].ravel())
         ps.append(upsample(scores, block, img.shape)[::stride, ::stride].ravel())
@@ -262,7 +192,6 @@ def evaluate(S, y, block, levels, stride=4):
         "image_pr_auc": average_precision_score(y, img_score),
         "tile_roc_auc": roc_auc_score(ty, ts),
         "tile_pr_auc": average_precision_score(ty, ts),
-        # the paper's own decision (cluster label), no threshold involved
         "block_level": hard_metrics(by, bp),
         "image_level": hard_metrics(y, np.array(img_pred)),
         "fraction_of_blocks_flagged": float(bp.mean()),
