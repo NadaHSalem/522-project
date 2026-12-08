@@ -3,18 +3,25 @@ Supervised fabric defect detection with decision trees on the AITEX dataset
 (after Hanmandlu et al., "Detection of Fabric Defects Using Fuzzy Decision
 Tree", which classifies LBP, LDP, SIFT and SURF texture features).
 
-Images are cut into square patches, each patch is labelled defective/clean from
-the ground-truth masks, described by an LBP histogram, and classified with a
-(crisp) decision tree. Task A only: defect vs. no defect.
+Images are cut into square patches (tiles), each labelled defective/clean from
+the ground-truth masks and described by a 59-bin LBP histogram. A decision tree
+or random forest classifies each tile, and an image is flagged defective if at
+least k of its tiles are flagged. Defect vs. no defect only.
 
-Usage:
-    python decision_trees/pipeline.py [--data aitex-dataset] [--patch 256] [--min-px 1]
+Usage (from the repository root):
+    python decision_trees/pipeline.py                            # one split, single tree
+    python decision_trees/pipeline.py --model forest --k 2       # best model, one split
+    python decision_trees/pipeline.py --model forest --k 2 --repeats 3   # 15 runs
+    python decision_trees/pipeline.py --model forest --k 2 --lofo        # leave-one-fabric-out
+    python decision_trees/pipeline.py --matching --k 1           # paper's matching-score trees
+Other flags: --patch, --min-px, --max-depth, --seed, --fuzzy (see --help).
 """
 import argparse
 from pathlib import Path
 
 import cv2
 import numpy as np
+from scipy.spatial.distance import cdist
 from skimage.feature import local_binary_pattern
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (average_precision_score, f1_score, precision_score,
@@ -22,6 +29,8 @@ from sklearn.metrics import (average_precision_score, f1_score, precision_score,
                              confusion_matrix)
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.tree import DecisionTreeClassifier
+
+from fuzzy_tree import FuzzyTree
 
 # LBP settings (paper, Section 3.1): 8 neighbours at radius 1. 'nri_uniform'
 # gives 58 uniform patterns + 1 bin for all others = 59 features.
@@ -168,16 +177,41 @@ def split_by_image(y, groups, n_splits=5, seed=0):
 # --------------------------------------------------------------------------
 # 5. Train and evaluate
 # --------------------------------------------------------------------------
-def train(X, y, max_depth=5, seed=0, model="tree"):
+def fuzzy_weights(X, y):
+    """Per-patch weights for a "fuzzy" tree, after Hanmandlu et al. (eq. 14).
+
+    Every training patch gets a Gaussian membership in its own class:
+    exp(-0.5 * mean squared z-score of its features about the class mean), so
+    typical patches count more and outliers less. Splits are then scored with
+    impurity over this membership mass instead of sample counts, which is the
+    same as training with these weights. Class masses are balanced, replacing
+    class_weight. The paper defines the membership on one matching score; the
+    extension to many features is ours.
+    """
+    eta = np.zeros(len(y))
+    for c in (0, 1):
+        m = y == c
+        mu, sd = X[m].mean(0), np.maximum(X[m].std(0), 1e-6)
+        eta[m] = np.exp(-0.5 * (((X[m] - mu) / sd) ** 2).mean(1))
+    w = eta.copy()
+    for c in (0, 1):
+        w[y == c] *= eta.sum() / (2 * eta[y == c].sum())
+    return w * len(y) / w.sum()
+
+
+def train(X, y, max_depth=5, seed=0, model="tree", fuzzy=False):
     """Plain CART tree, or a random forest (300 trees) with model='forest'.
-    class_weight is balanced because defective patches are rare."""
+    Defective patches are rare, so classes are balanced: with class_weight, or
+    with membership weights when fuzzy=True."""
+    w = fuzzy_weights(X, y) if fuzzy else None
     if model == "forest":
-        return RandomForestClassifier(300, min_samples_leaf=3, n_jobs=-1,
-                                      class_weight="balanced_subsample",
-                                      oob_score=True, random_state=seed).fit(X, y)
-    tree = DecisionTreeClassifier(class_weight="balanced", max_depth=max_depth,
-                                  random_state=seed)
-    return tree.fit(X, y)
+        rf = RandomForestClassifier(300, min_samples_leaf=3, n_jobs=-1,
+                                    class_weight=None if fuzzy else "balanced_subsample",
+                                    oob_score=True, random_state=seed)
+        return rf.fit(X, y, sample_weight=w)
+    tree = DecisionTreeClassifier(class_weight=None if fuzzy else "balanced",
+                                  max_depth=max_depth, random_state=seed)
+    return tree.fit(X, y, sample_weight=w)
 
 
 def kth_highest(scores, k):
@@ -248,13 +282,19 @@ def image_scores(y, score, groups):
     return t, s
 
 
-def cross_evaluate(X, y, groups, splits, max_depth=5, seed=0, model="tree", k=1):
-    """Train/test on each (train_idx, test_idx) and print the mean image-level
-    and patch-level metrics. The forest's cutoff is picked on each fold's
-    training data only."""
+def cross_evaluate(X, y, groups, splits, max_depth=5, seed=0, model="tree", k=1,
+                   fuzzy=False):
+    """Train/test on each (train_idx, test_idx) and print mean +- std (over
+    folds) of the image-level and patch-level metrics. The forest's cutoff is
+    picked on each fold's training data only.
+
+    "clean-patch AUROC" is a roll-bias check: each image is scored using only
+    its defect-free patches. A model that finds defects should score near 0.5;
+    a higher value means it separates defective from clean images by something
+    other than the defects themselves (e.g. a different roll of fabric)."""
     rows = []
     for tr, te in splits:
-        m = train(X[tr], y[tr], max_depth, seed, model)
+        m = train(X[tr], y[tr], max_depth, seed, model, fuzzy)
         sc = m.predict_proba(X[te])[:, 1]
         t, _ = image_scores(y[te], sc, groups[te])
         if model == "forest":
@@ -265,6 +305,9 @@ def cross_evaluate(X, y, groups, splits, max_depth=5, seed=0, model="tree", k=1)
         p = np.array([flagged[groups[te] == g].sum() >= k for g in np.unique(groups[te])])
         img_score = np.array([kth_highest(sc[groups[te] == g], k)
                               for g in np.unique(groups[te])])
+        clean = y[te] == 0
+        clean_score = np.array([kth_highest(sc[(groups[te] == g) & clean], k)
+                                for g in np.unique(groups[te])])
         rows.append([(p == t).mean(), max(t.mean(), 1 - t.mean()),
                      precision_score(t, p, zero_division=0),
                      recall_score(t, p, zero_division=0),
@@ -272,23 +315,81 @@ def cross_evaluate(X, y, groups, splits, max_depth=5, seed=0, model="tree", k=1)
                      average_precision_score(y[te], sc) if y[te].sum() else np.nan,
                      y[te].mean(),
                      average_precision_score(t, img_score), roc_auc_score(t, img_score),
-                     t.mean()])
-    r = np.nanmean(np.array(rows), axis=0)
-    print(f"  folds: {len(rows)}")
-    print(f"  image accuracy      {r[0]:.3f}   (always-majority baseline {r[1]:.3f})")
-    print(f"  image precision     {r[2]:.3f}")
-    print(f"  image recall        {r[3]:.3f}")
-    print(f"  image F1            {r[4]:.3f}")
-    print(f"  image PR-AUC        {r[7]:.3f}   (chance = defect rate {r[9]:.3f})")
-    print(f"  image ROC-AUC       {r[8]:.3f}   (chance = 0.500)")
-    print(f"  patch PR-AUC        {r[5]:.3f}   (chance = defect rate {r[6]:.3f})")
+                     t.mean(), roc_auc_score(t, clean_score)])
+    rows = np.array(rows)
+    r, sd = np.nanmean(rows, axis=0), np.nanstd(rows, axis=0, ddof=1)
+    print(f"  folds: {len(rows)}   (mean +- std over folds)")
+    print(f"  image accuracy      {r[0]:.3f} +- {sd[0]:.3f}   (always-majority baseline {r[1]:.3f})")
+    print(f"  image precision     {r[2]:.3f} +- {sd[2]:.3f}")
+    print(f"  image recall        {r[3]:.3f} +- {sd[3]:.3f}")
+    print(f"  image F1            {r[4]:.3f} +- {sd[4]:.3f}")
+    print(f"  image PR-AUC        {r[7]:.3f} +- {sd[7]:.3f}   (chance = defect rate {r[9]:.3f})")
+    print(f"  image ROC-AUC       {r[8]:.3f} +- {sd[8]:.3f}   (chance = 0.500)")
+    print(f"  clean-patch AUROC   {r[10]:.3f} +- {sd[10]:.3f}   (roll-bias check, 0.500 = none)")
+    print(f"  patch PR-AUC        {r[5]:.3f} +- {sd[5]:.3f}   (chance = defect rate {r[6]:.3f})")
+
+
+# --------------------------------------------------------------------------
+# 7. Matching-score fuzzy tree (the setting of Hanmandlu et al., Section 4.2)
+# --------------------------------------------------------------------------
+def matching_scores(X, y, groups, fabric, tr, qry):
+    """Matching score of every query tile: its average Euclidean distance to the
+    defect-free TRAINING tiles of the same fabric (tiles of the query's own image
+    are left out). Small = looks like clean fabric ("genuine"); large = does not
+    ("imposter"). Scores are min-max normalised with the training range."""
+    ref = tr[y[tr] == 0]
+    out = np.zeros(len(qry))
+    for f in np.unique(fabric[qry]):
+        qi, ri = np.where(fabric[qry] == f)[0], ref[fabric[ref] == f]
+        d = cdist(X[qry[qi]], X[ri])
+        d[groups[qry[qi]][:, None] == groups[ri][None, :]] = np.nan
+        out[qi] = np.nanmean(d, axis=1)
+    return out
+
+
+def matching_variants(max_depth=5, seed=0):
+    """The paper's two memberships x two splitting criteria, and a crisp tree."""
+    v = {"Crisp tree": lambda: DecisionTreeClassifier(
+        class_weight="balanced", max_depth=max_depth, random_state=seed)}
+    for mem in ("gaussian", "trapezoid"):
+        for crit in ("gini", "entropy"):
+            v[f"Fuzzy {mem}/{crit}"] = (lambda m=mem, c=crit: FuzzyTree(m, c))
+    return v
+
+
+def cross_evaluate_matching(X, y, groups, fabric, splits, k=1, max_depth=5, seed=0):
+    """Same image metrics as cross_evaluate, for trees trained on matching scores."""
+    variants = matching_variants(max_depth, seed)
+    rows = {name: [] for name in variants}
+    for tr, te in splits:
+        s_tr = matching_scores(X, y, groups, fabric, tr, tr)
+        s_te = matching_scores(X, y, groups, fabric, tr, te)
+        lo, hi = s_tr.min(), s_tr.max()
+        s_tr, s_te = [np.clip((s - lo) / (hi - lo), 0, 1).reshape(-1, 1) for s in (s_tr, s_te)]
+        images = np.unique(groups[te])
+        t = np.array([y[te][groups[te] == g].max() for g in images])
+        for name, make in variants.items():
+            m = make().fit(s_tr, y[tr])
+            prob, flagged = m.predict_proba(s_te)[:, 1], m.predict(s_te).astype(bool)
+            p = np.array([flagged[groups[te] == g].sum() >= k for g in images])
+            img = np.array([kth_highest(prob[groups[te] == g], k) for g in images])
+            rows[name].append([(p == t).mean(), precision_score(t, p, zero_division=0),
+                               recall_score(t, p, zero_division=0),
+                               f1_score(t, p, zero_division=0),
+                               average_precision_score(t, img), roc_auc_score(t, img)])
+    print(f"  {'model':22s}  acc    prec   recall F1     PR-AUC ROC-AUC   (mean over {len(splits)} folds)")
+    for name, r in rows.items():
+        r = np.array(r)
+        m, sd = np.nanmean(r, axis=0), np.nanstd(r, axis=0, ddof=1)
+        print(f"  {name:22s}  " + "  ".join(f"{x:.3f}" for x in m))
+        print(f"  {'   (std over folds)':22s}  " + "  ".join(f"{x:.3f}" for x in sd))
 
 
 # --------------------------------------------------------------------------
 # Pipeline
 # --------------------------------------------------------------------------
 def training_pipeline(data_dir, size=256, min_px=1, max_depth=5, seed=0, model="tree",
-                      repeats=0, lofo=False, k=1):
+                      repeats=0, lofo=False, k=1, fuzzy=False, matching=False):
     records = load_dataset(data_dir)
     print(f"loaded {len(records)} images "
           f"({sum(r['is_defect'] for r in records)} defect, "
@@ -299,25 +400,33 @@ def training_pipeline(data_dir, size=256, min_px=1, max_depth=5, seed=0, model="
     print(f"built {X.shape[0]} patches x {X.shape[1]} features, "
           f"{int(y.sum())} defective (patch {size}x{size}, min {min_px} defect px)")
 
+    if matching:
+        fabric = np.array([i["fabric"] for i in info])
+        print(f"\n== Matching-score trees, {repeats or 3} x 5-fold, k={k} ==")
+        splits = [sp for r in range(repeats or 3) for sp in StratifiedGroupKFold(
+            5, shuffle=True, random_state=seed + r).split(X, y, groups)]
+        cross_evaluate_matching(X, y, groups, fabric, splits, k, max_depth, seed)
+        return None
+
     if repeats or lofo:
         if repeats:
             print(f"\n== {repeats} x 5-fold grouped by image ({model}) ==")
             splits = [sp for r in range(repeats) for sp in StratifiedGroupKFold(
                 5, shuffle=True, random_state=seed + r).split(X, y, groups)]
-            cross_evaluate(X, y, groups, splits, max_depth, seed, model, k)
+            cross_evaluate(X, y, groups, splits, max_depth, seed, model, k, fuzzy)
         if lofo:
             print(f"\n== Leave-one-fabric-out ({model}) ==")
             fabric = np.array([i["fabric"] for i in info])
             splits = [(np.where(fabric != f)[0], np.where(fabric == f)[0])
                       for f in np.unique(fabric) if y[fabric == f].sum() > 0]
-            cross_evaluate(X, y, groups, splits, max_depth, seed, model, k)
+            cross_evaluate(X, y, groups, splits, max_depth, seed, model, k, fuzzy)
         return None
 
     train_idx, test_idx = split_by_image(y, groups, seed=seed)
     print(f"train: {len(np.unique(groups[train_idx]))} images / {len(train_idx)} patches, "
           f"test: {len(np.unique(groups[test_idx]))} images / {len(test_idx)} patches")
 
-    tree = train(X[train_idx], y[train_idx], max_depth, seed, model)
+    tree = train(X[train_idx], y[train_idx], max_depth, seed, model, fuzzy)
     if model == "tree":
         print(f"tree depth {tree.get_depth()}, {tree.get_n_leaves()} leaves")
     thr = None
@@ -342,13 +451,17 @@ def main():
     ap.add_argument("--repeats", type=int, default=0,
                     help="average over N repeats of 5-fold grouped CV instead of one split")
     ap.add_argument("--lofo", action="store_true",
-                    help="leave-one-fabric-out evaluation (E2)")
+                    help="leave-one-fabric-out evaluation")
     ap.add_argument("--k", type=int, default=1,
                     help="flag an image as defective only if at least k patches are "
                          "flagged (default 1 = any patch; k=2 cuts false alarms)")
+    ap.add_argument("--fuzzy", action="store_true",
+                    help="train with fuzzy class-membership weights (after Hanmandlu et al.)")
+    ap.add_argument("--matching", action="store_true",
+                    help="trees on matching scores (Hanmandlu et al.) instead of LBP features")
     args = ap.parse_args()
     training_pipeline(args.data, args.patch, args.min_px, args.max_depth, args.seed,
-                      args.model, args.repeats, args.lofo, args.k)
+                      args.model, args.repeats, args.lofo, args.k, args.fuzzy, args.matching)
 
 
 if __name__ == "__main__":

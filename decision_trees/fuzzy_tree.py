@@ -11,9 +11,9 @@ index or fuzzy entropy computed from membership MASS instead of sample counts
 Where the paper is vague, this implementation chooses:
   * the split with the LOWEST fuzzy impurity is taken (the paper says "maximum
     fuzzy Gini", which reads as a typo for impurity);
-  * a node becomes a leaf if EITHER its dominant class holds >= theta_c of the
-    mass OR it holds <= theta_l percent of the total mass (the paper's worked
-    examples treat each test as sufficient on its own);
+  * stopping: the paper (eq. 18-19) makes a node a leaf only if BOTH its dominant
+    class holds >= theta_c of the mass AND it holds <= theta_l percent of the total
+    mass (stop="both", the default); stop="either" stops on either test;
   * class masses are balanced so the rare defective class is not swamped;
   * inference sends a score to one leaf and returns that leaf's defect share
     of membership mass (a soft score in [0, 1]); defective if > 0.5.
@@ -56,8 +56,8 @@ def _impurity(m0, m1, criterion):
 
 class FuzzyTree:
     def __init__(self, membership="gaussian", criterion="gini", theta_c=0.95,
-                 theta_l=1.0, max_depth=12):
-        self.membership, self.criterion = membership, criterion
+                 theta_l=1.0, max_depth=12, stop="both"):
+        self.membership, self.criterion, self.stop = membership, criterion, stop
         self.theta_c, self.theta_l, self.max_depth = theta_c, theta_l, max_depth
 
     def fit(self, X, y):
@@ -80,9 +80,10 @@ class FuzzyTree:
         m0, m1 = w[y == 0].sum(), w[y == 1].sum()
         S = m0 + m1
         leaf = dict(p=(m1 / S) if S > 0 else 0.0)
-        if (S <= 0 or max(m0, m1) / S >= self.theta_c
-                or 100 * S / self._total <= self.theta_l
-                or depth >= self.max_depth or len(s) < 2):
+        pure = S > 0 and max(m0, m1) / S >= self.theta_c
+        small = S <= 0 or 100 * S / self._total <= self.theta_l
+        stop_now = (pure and small) if self.stop == "both" else (pure or small)
+        if stop_now or depth >= self.max_depth or len(s) < 2:
             return leaf
         c0, c1 = np.cumsum(w * (y == 0)), np.cumsum(w * (y == 1))
         valid = s[:-1] < s[1:]                       # split between distinct scores
