@@ -1,7 +1,13 @@
-"""ResNet101 fc1000 patch features for raw and MPF ablation variants."""
+"""
+Extract fixed ResNet101 fc1000 features for the AITEX tile variants.
+
+The four representations are the unpooled tile, mean-pooled branch, max-pooled branch, and concatenated mean/max branch.
+ResNet101 remains a frozen ImageNet-pretrained feature extractor; this module does not fine-tune it.
+"""
 
 from __future__ import annotations
-import hashlib, json
+import hashlib
+import json
 from pathlib import Path
 import numpy as np
 import torch
@@ -18,6 +24,7 @@ FEATURE_DIM = 1000
 
 
 def _device():
+    """Resolve the configured CPU/CUDA device, validating explicit CUDA use."""
     if DEVICE == "cpu":
         return torch.device("cpu")
     if DEVICE == "cuda":
@@ -28,6 +35,12 @@ def _device():
 
 
 def _fingerprint(records):
+    """
+    Create a cache key from model settings and source-image/mask metadata.
+
+    File paths, sizes, modification times, pretrained weights,
+    and the feature schema help prevent reuse of a cache built from different inputs/settings.
+    """
     rows = []
     for r in records:
         st = r.path.stat()
@@ -48,6 +61,7 @@ def _fingerprint(records):
 
 
 def _tensor(rgb, mean, std):
+    """Convert an RGB tile to a tensor and apply ImageNet normalization."""
     return Normalize(mean=mean, std=std)(
         ToTensor()(Image.fromarray(rgb).convert("RGB"))
     )
@@ -56,7 +70,17 @@ def _tensor(rgb, mean, std):
 def extract_features(
     records: list[ImageRecord], output_dir: Path, use_cache: bool = True
 ):
-    """Return {variant: Nx1000 patch features}, image offsets, and tile x positions."""
+    """
+    Extract or load patch embeddings for every configured feature variant.
+
+    Records defines the image order; output_dir stores the compressed cache;
+    use_cache controls whether a matching cache is loaded.
+
+    Returns: a mapping of variant names to feature matrices,
+    offsets delimiting each image's patches, and the horizontal tile positions.
+
+    The combined mean/max representation concatenates two 1000-dimensional branch embeddings.
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
     cache = output_dir / CACHE_NAME
     fingerprint = _fingerprint(records)

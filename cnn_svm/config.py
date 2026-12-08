@@ -1,4 +1,10 @@
-"""Configuration for the AITEX patch-level MPF-SVM evaluation."""
+"""
+Central configuration for the AITEX ResNet101--SVM experiments.
+
+Dataset paths, patch-label rules, feature-cache settings, classifier parameters,
+and evaluation settings are defined here so experiment runs use one consistent set of values.
+Changing these constants can change model outputs.
+"""
 
 from __future__ import annotations
 import os
@@ -9,6 +15,7 @@ EXPECTED_FABRIC_TYPES = tuple(f"{i:02d}" for i in range(7))
 
 
 def _valid_root(path: Path) -> bool:
+    """Return whether path contains all expected AITEX directories."""
     return all(
         (path / name).is_dir()
         for name in ("Defect_images", "NODefect_images", "Mask_images")
@@ -16,6 +23,11 @@ def _valid_root(path: Path) -> bool:
 
 
 def find_dataset_root() -> Path:
+    """
+    Resolve the dataset directory from the environment or project location.
+
+    AITEX_DATASET_DIR takes precedence; otherwise parent directories are searched for an aitex-dataset folder.
+    """
     configured = os.environ.get("AITEX_DATASET_DIR")
     if configured:
         path = Path(configured).expanduser().resolve()

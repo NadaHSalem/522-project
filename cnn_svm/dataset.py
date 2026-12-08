@@ -1,4 +1,9 @@
-"""Load AITEX source images and their ground-truth defect masks."""
+"""
+Read AITEX images, identify matching masks, and build image records.
+
+Filename patterns distinguish defective images from normal images (defect code 000).
+Multiple masks for one defective image are retained and combined when its ground-truth mask is requested.
+"""
 
 from __future__ import annotations
 
@@ -32,11 +37,19 @@ class ImageRecord:
 
 
 def _read_gray(path: Path) -> np.ndarray:
+    """Read an image as a two-dimensional grayscale array."""
     with Image.open(path) as im:
         return np.asarray(im.convert("L"))
 
 
 def load_records() -> tuple[list[ImageRecord], list[dict]]:
+    """
+    Discover eligible images and return records plus exclusion reasons.
+
+    Defective images without masks or with empty masks are excluded.
+    Only the configured fabric identifiers are included;
+    normal images are searched recursively beneath their data directory.
+    """
     records: list[ImageRecord] = []
     excluded: list[dict] = []
 
@@ -103,11 +116,18 @@ def load_records() -> tuple[list[ImageRecord], list[dict]]:
 
 
 def read_image(record: ImageRecord) -> np.ndarray:
+    """Load the source image associated with an ImageRecord."""
     return _read_gray(record.path)
 
 
 def read_combined_mask(record: ImageRecord) -> np.ndarray:
-    """OR all masks for an image; some AITEX images have mask1/mask2 files."""
+    """
+    Combine all ground-truth masks associated with one image.
+
+    Normal images receive an all-zero mask.
+    Foreground pixels from every matching defective-image mask are combined with a logical OR.
+    A shape mismatch raises an error rather than silently misaligning labels.
+    """
     if record.label == 0:
         image = read_image(record)
         return np.zeros(image.shape, dtype=bool)

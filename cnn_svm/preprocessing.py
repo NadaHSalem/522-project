@@ -1,5 +1,9 @@
 """
-Non-overlapping AITEX tiles and MPF preprocessing / mask labeling.
+Create AITEX tiles, apply optional MPF transforms, and assign patch labels.
+
+Tiles are extracted horizontally using the configured size and stride.
+Only complete tiles are retained; partial tiles at the right image boundary are discarded.
+Mask overlap determines each tile's clean, ambiguous, or defective label under the configured pixel-count rule.
 """
 
 from __future__ import annotations
@@ -18,12 +22,14 @@ from config import (
 
 
 def _resize_float(array: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """Resize a floating-point image to (height, width) using bicubic interpolation."""
     h, w = shape
     image = Image.fromarray(np.asarray(array, dtype=np.float32), mode="F")
     return np.asarray(image.resize((w, h), Image.Resampling.BICUBIC), dtype=np.float32)
 
 
 def _pool_region(region: np.ndarray, mode: str) -> np.ndarray:
+    """Apply block mean/max pooling, a 3x3 maximum filter, and resizing."""
     h, w = region.shape
     uh, uw = (h // POOL_WINDOW) * POOL_WINDOW, (w // POOL_WINDOW) * POOL_WINDOW
     source = region[:uh, :uw]
@@ -41,7 +47,12 @@ def _pool_region(region: np.ndarray, mode: str) -> np.ndarray:
 
 
 def mpf_preprocess_tile(tile: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Return mean- and max-branch RGB images for one square tile."""
+    """
+    Build the mean- and max-pooling preprocessing branches for one tile.
+
+    Each tile is divided into a 3x3 grid. Pooling is applied within each region,
+    the regions are reassembled, and each result is replicated across three channels for the pretrained CNN input.
+    """
     gray = np.asarray(tile)
     if gray.ndim == 3:
         gray = gray[:, :, 0]
@@ -73,13 +84,23 @@ def mpf_preprocess_tile(tile: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def tile_positions(length: int) -> list[int]:
-    """Use complete, non-overlapping tiles only; discard a partial trailing tile."""
+    """
+    Return start positions for complete, non-overlapping horizontal tiles.
+
+    Any incomplete trailing region is intentionally omitted.
+    """
     if length < TILE_SIZE:
         return []
     return list(range(0, length - TILE_SIZE + 1, TILE_STRIDE))
 
 
 def extract_tiles(image: np.ndarray) -> list[tuple[int, int, np.ndarray]]:
+    """
+    Extract complete square tiles as (x, y, pixels) tuples.
+
+    AITEX strips are tiled along their width, so each returned y-coordinate is zero.
+    Images shorter than one tile are rejected.
+    """
     gray = np.asarray(image)
     if gray.ndim == 3:
         gray = gray[:, :, 0]
@@ -96,7 +117,13 @@ def extract_tiles(image: np.ndarray) -> list[tuple[int, int, np.ndarray]]:
 def label_tiles(
     mask: np.ndarray, positions: list[int]
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return 1=defect (>=4 pixels), 0=clean (0 pixels), -1=ambiguous (1-3)."""
+    """
+    Assign labels from the number of foreground mask pixels in each tile.
+
+    Returns parallel arrays of labels and foreground-pixel counts.
+    Labels are 0 for clean tiles, 1 for tiles meeting the configured defect-pixel minimum, and -1 for ambiguous tiles.
+    Callers exclude label -1 from supervised patch training and patch-level metric calculations.
+    """
     labels, counts = [], []
     for x in positions:
         count = int(np.count_nonzero(np.asarray(mask)[:, x : x + TILE_SIZE]))
