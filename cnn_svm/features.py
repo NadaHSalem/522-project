@@ -1,8 +1,5 @@
 """
 Extract fixed ResNet101 fc1000 features for the AITEX tile variants.
-
-The four representations are the unpooled tile, mean-pooled branch, max-pooled branch, and concatenated mean/max branch.
-ResNet101 remains a frozen ImageNet-pretrained feature extractor. This module does not fine-tune it.
 """
 
 from __future__ import annotations
@@ -24,7 +21,6 @@ FEATURE_DIM = 1000
 
 
 def _device():
-    """Resolve the configured CPU/CUDA device, validating explicit CUDA use."""
     if DEVICE == "cpu":
         return torch.device("cpu")
     if DEVICE == "cuda":
@@ -37,9 +33,6 @@ def _device():
 def _fingerprint(records):
     """
     Create a cache key from model settings and source-image/mask metadata.
-
-    File paths, sizes, modification times, pretrained weights,
-    and the feature schema help prevent reuse of a cache built from different inputs/settings.
     """
     rows = []
     for r in records:
@@ -61,7 +54,6 @@ def _fingerprint(records):
 
 
 def _tensor(rgb, mean, std):
-    """Convert an RGB tile to a tensor and apply ImageNet normalization."""
     return Normalize(mean=mean, std=std)(
         ToTensor()(Image.fromarray(rgb).convert("RGB"))
     )
@@ -70,17 +62,6 @@ def _tensor(rgb, mean, std):
 def extract_features(
     records: list[ImageRecord], output_dir: Path, use_cache: bool = True
 ):
-    """
-    Extract or load patch embeddings for every configured feature variant.
-
-    Records defines the image order, output_dir stores the compressed cache,
-    use_cache controls whether a matching cache is loaded.
-
-    Returns: a mapping of variant names to feature matrices,
-    offsets delimiting each image's patches, and the horizontal tile positions.
-
-    The combined mean/max representation concatenates two 1000-dimensional branch embeddings.
-    """
     output_dir.mkdir(parents=True, exist_ok=True)
     cache = output_dir / CACHE_NAME
     fingerprint = _fingerprint(records)
@@ -117,7 +98,7 @@ def extract_features(
                 inputs["max_only"].append(_tensor(max_rgb, mean, std))
                 inputs["mean_max"].append(
                     None
-                )  # combined from the two branch embeddings below
+                )
                 xs.append(x)
             branch_outputs = {}
             for variant in ("raw", "mean_only", "max_only"):

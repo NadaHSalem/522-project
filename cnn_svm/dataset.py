@@ -1,8 +1,5 @@
 """
 Read AITEX images, identify matching masks, and build image records.
-
-Filename patterns distinguish defective images from normal images (defect code 000).
-Multiple masks for one defective image are retained and combined when its ground-truth mask is requested.
 """
 
 from __future__ import annotations
@@ -30,26 +27,18 @@ NORMAL_RE = re.compile(r"^(?P<sample>\d{4})_000_(?P<fabric>\d{2})$")
 class ImageRecord:
     path: Path
     image_id: str
-    label: int  # 0 = defect-free, 1 = defective
+    label: int
     fabric: str
     defect_code: str | None
     mask_paths: tuple[Path, ...]
 
 
 def _read_gray(path: Path) -> np.ndarray:
-    """Read an image as a two-dimensional grayscale array."""
     with Image.open(path) as im:
         return np.asarray(im.convert("L"))
 
 
 def load_records() -> tuple[list[ImageRecord], list[dict]]:
-    """
-    Discover eligible images and return records plus exclusion reasons.
-
-    Defective images without masks or with empty masks are excluded.
-    Only the configured fabric identifiers are included.
-    Normal images are searched recursively beneath their data directory.
-    """
     records: list[ImageRecord] = []
     excluded: list[dict] = []
 
@@ -78,8 +67,7 @@ def load_records() -> tuple[list[ImageRecord], list[dict]]:
                 {"image": path.name, "reason": "no ground-truth mask found"}
             )
             continue
-        # Empty masks cannot support reliable defect-patch supervision. Exclude
-        # the image consistently from both patch- and image-level evaluation.
+        
         has_foreground = False
         for mask_path in masks:
             if np.any(_read_gray(mask_path) > MASK_PIXEL_THRESHOLD):
@@ -92,7 +80,6 @@ def load_records() -> tuple[list[ImageRecord], list[dict]]:
             ImageRecord(path, path.stem, 1, fabric, match.group("defect"), masks)
         )
 
-    # Normal images may be stored directly in NODefect_images or in subfolders.
     for path in sorted(NORMAL_DIR.rglob("*.png")):
         match = NORMAL_RE.fullmatch(path.stem)
         if not match:
@@ -116,18 +103,10 @@ def load_records() -> tuple[list[ImageRecord], list[dict]]:
 
 
 def read_image(record: ImageRecord) -> np.ndarray:
-    """Load the source image associated with an ImageRecord."""
     return _read_gray(record.path)
 
 
 def read_combined_mask(record: ImageRecord) -> np.ndarray:
-    """
-    Combine all ground-truth masks associated with one image.
-
-    Normal images receive an all-zero mask.
-    Foreground pixels from every matching defective-image mask are combined with a logical OR.
-    A shape mismatch raises an error rather than silently misaligning labels.
-    """
     if record.label == 0:
         image = read_image(record)
         return np.zeros(image.shape, dtype=bool)

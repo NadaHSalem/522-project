@@ -7,7 +7,6 @@ import numpy as np
 
 
 def memberships(scores, y, kind="gaussian"):
-    """Membership of every score in its own class (different-function mode)."""
     eta = np.zeros(len(scores))
     for c in (0, 1):
         s = scores[y == c]
@@ -29,7 +28,6 @@ def memberships(scores, y, kind="gaussian"):
 
 
 def _impurity(m0, m1, criterion):
-    """Impurity of a node (or array of nodes) with class masses m0, m1."""
     s = m0 + m1
     with np.errstate(divide="ignore", invalid="ignore"):
         p0, p1 = np.where(s > 0, m0 / s, 0.0), np.where(s > 0, m1 / s, 0.0)

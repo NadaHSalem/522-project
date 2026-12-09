@@ -1,10 +1,5 @@
 """
 Run the AITEX patch-based ResNet101-SVM experiments.
-
-The workflow inventories eligible source images, extracts or loads fixed CNN features,
-creates mask-derived patch labels, and evaluates image-level splits.
-Optional runs include leave-one-fabric-type-out evaluation and repeated grouped cross-validation.
-Results and run metadata retain the existing CSV and JSON formats in the configured output directory.
 """
 
 from __future__ import annotations
@@ -47,17 +42,12 @@ METHOD = (
 
 
 def save_json(path: Path, payload: dict):
-    """Write a JSON result file with stable indentation and strict NaN checks."""
     path.write_text(json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8")
 
 
 def build_patch_targets(records, offsets, x_positions):
     """
     Create patch labels, patch metadata, and per-image validity flags.
-
-    Defect masks are combined before tile labeling.
-    Defective images without a tile meeting the positive-patch rule are marked invalid for patch-level raining/evaluation;
-    their image-level records remain available.
     """
     labels, metadata, valid_image = [], [], np.ones(len(records), dtype=bool)
     for i, record in enumerate(records):
@@ -90,7 +80,6 @@ def build_patch_targets(records, offsets, x_positions):
 
 
 def _image_score_frame(records, indices, patch_info, patch_scores):
-    """Aggregate patch decision scores into one maximum score per image."""
     selected = set(map(int, indices))
     frame = patch_info[patch_info.image_index.isin(selected)].copy()
     frame["decision_score"] = patch_scores[frame.index.to_numpy()]
@@ -110,11 +99,6 @@ def _image_score_frame(records, indices, patch_info, patch_scores):
 
 
 def _training_patch_rows(indices, records, patch_info, patch_labels, valid_image):
-    """
-    Select eligible training patches belonging to the requested images.
-
-    Ambiguous patches are omitted, as are patches from defective images that contain no tile meeting the positive ground-truth patch rule.
-    """
     image_set = set(map(int, indices))
     image_idx = patch_info.image_index.to_numpy()
     rows = np.isin(image_idx, list(image_set)) & (patch_labels >= 0)
@@ -133,18 +117,9 @@ def calibrate_image_threshold(
     valid_image,
     random_state=RANDOM_STATE,
 ):
-    """
-    Calibrate the image threshold from out-of-fold normal-image scores.
-
-    Each fold holds out complete source images, preventing patches from one image from appearing in both fold partitions.
-    The threshold is the configured upper quantile of held-out defect-free image scores.
-    """
     train_indices = np.asarray(train_indices, dtype=int)
     y = np.asarray([records[i].label for i in train_indices], dtype=int)
-    # Stratify on the binary target only. Fabric/class strata can contain a
-    # single image (e.g., rare defective fabrics), which makes 5-fold
-    # stratification impossible. Grouping by source image still prevents
-    # patches from the same image crossing folds.
+
     min_class_count = int(np.bincount(y, minlength=2).min())
     n_splits = min(CALIBRATION_FOLDS, min_class_count)
     if n_splits < 2:
@@ -210,14 +185,6 @@ def run_split(
     valid_image,
     out_dir,
 ):
-    """
-    Fit on training-image patches and evaluate held-out images and patches.
-
-    The SVM is fitted only on eligible training patches.
-    Its image-level threshold is calibrated from OOF training-image predictions,
-    while test image scores use maximum-patch aggregation.
-    Prediction CSV schemas remain unchanged.
-    """
     train_rows = _training_patch_rows(
         train_indices, records, patch_info, patch_labels, valid_image
     )
@@ -244,7 +211,6 @@ def run_split(
     all_scores[test_rows] = test_scores
     all_predictions[test_rows] = test_predictions
 
-    # Patch metrics: exclude ambiguous 1-3 pixel labels and empty-mask defect images.
     patch_eval = test_rows & (patch_labels >= 0)
     for i in test_indices:
         if records[int(i)].label == 1 and not valid_image[int(i)]:
@@ -290,7 +256,6 @@ def run_split(
 
 
 def summarize_folds(folds):
-    """Calculate mean and sample standard deviation across completed folds."""
     metrics = (
         "accuracy",
         "balanced_accuracy",
@@ -323,13 +288,6 @@ def summarize_folds(folds):
 def run_repeated_grouped_cv(
     records, features, labels, patch_info, valid_image, out_dir, variant
 ):
-    """
-    Run repeated stratified cross-validation grouped by source image.
-
-    Stratification uses the binary image label, and each source image remains fully within one fold.
-    Each fold delegates fitting, OOF calibration, score aggregation, metric calculation, and prediction export to run_split.
-    Failed folds are retained with their failure reasons.
-    """
     indices = np.arange(len(records))
     y = np.asarray([records[i].label for i in indices], dtype=int)
     class_counts = np.bincount(y, minlength=2)
@@ -425,13 +383,6 @@ def run_repeated_grouped_cv(
 
 
 def main():
-    """
-    Parse run options and execute the requested AITEX experiments.
-
-    The default run evaluates the combined mean/max feature variant.
-    Optional flags enable the four-way ablation, skip leave-one-fabric-out evaluation,
-    disable feature-cache loading, or run repeated grouped cross-validation.
-    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--no-cache",
@@ -571,8 +522,6 @@ def main():
         },
     )
     if args.repeated_cv:
-        # Compare the selected raw baseline against the original combined MPF
-        # representation under the same repeated grouped-CV protocol.
         for variant in ("raw", "mean_max"):
             variant_dir = OUTPUT_DIR / variant
             variant_dir.mkdir(parents=True, exist_ok=True)

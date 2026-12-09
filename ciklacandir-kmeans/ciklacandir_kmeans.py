@@ -69,7 +69,6 @@ def read_gray(p: Path) -> np.ndarray:
         raise IOError(p)
     return img
 
-
 def read_mask(s: Sample, shape) -> np.ndarray:
     m = np.zeros(shape, bool)
     for mp in s.mask_paths:
@@ -119,7 +118,6 @@ def kmeans_k2(X: np.ndarray, max_iter: int = 1000):
         C = new
     return lab, C
 
-
 def run_image(img: np.ndarray, block: int, levels: int):
     F, (gh, gw) = glcm_features(img, block, levels)
     F = F.reshape(gh, gw, 4)
@@ -140,18 +138,15 @@ def run_image(img: np.ndarray, block: int, levels: int):
         tile_scores.append(gap)
     return labels, scores, max(tile_scores), np.array(tile_scores)
 
-
 def upsample(a, block, shape):
     out = np.zeros(shape, a.dtype)
     m = np.kron(a, np.ones((block, block), a.dtype))
     out[: m.shape[0], : m.shape[1]] = m[: shape[0], : shape[1]]
     return out
 
-
 def tile_truth(mask, min_pixels=4):
     n = mask.shape[1] // TILE
     return np.array([mask[:, t * TILE:(t + 1) * TILE].sum() >= min_pixels for t in range(n)])
-
 
 def hard_metrics(truth, pred):
     return {"accuracy": accuracy_score(truth, pred),
@@ -159,7 +154,6 @@ def hard_metrics(truth, pred):
             "precision": precision_score(truth, pred, zero_division=0),
             "f1": f1_score(truth, pred, zero_division=0),
             "confusion_matrix[tn,fp,fn,tp]": confusion_matrix(truth, pred, labels=[0, 1]).ravel().tolist()}
-
 
 def evaluate(S, y, block, levels, stride=4):
     img_score, img_pred = [], []
@@ -197,7 +191,6 @@ def evaluate(S, y, block, levels, stride=4):
         "fraction_of_blocks_flagged": float(bp.mean()),
         "fraction_of_blocks_truly_defective": float(by.mean()),
     }
-
 
 def main():
     ap = argparse.ArgumentParser()
