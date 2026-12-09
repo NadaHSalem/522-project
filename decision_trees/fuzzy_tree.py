@@ -2,21 +2,6 @@
 Binary fuzzy decision tree on one-dimensional matching scores, after
 Hanmandlu et al. (2016), Section 4.2 (and Kumar et al. 2013).
 
-Two classes: 0 = "genuine" (patch matches clean fabric) and 1 = "imposter"
-(defective). Each training score gets a fuzzy membership in its own class
-(Gaussian, eq. 14, or trapezoidal, eq. 15). Splits are chosen with a fuzzy Gini
-index or fuzzy entropy computed from membership MASS instead of sample counts
-(eq. 16-17); growth stops with the thresholds theta_c / theta_l.
-
-Where the paper is vague, this implementation chooses:
-  * the split with the LOWEST fuzzy impurity is taken (the paper says "maximum
-    fuzzy Gini", which reads as a typo for impurity);
-  * stopping: the paper (eq. 18-19) makes a node a leaf only if BOTH its dominant
-    class holds >= theta_c of the mass AND it holds <= theta_l percent of the total
-    mass (stop="both", the default); stop="either" stops on either test;
-  * class masses are balanced so the rare defective class is not swamped;
-  * inference sends a score to one leaf and returns that leaf's defect share
-    of membership mass (a soft score in [0, 1]); defective if > 0.5.
 """
 import numpy as np
 
@@ -30,9 +15,9 @@ def memberships(scores, y, kind="gaussian"):
             continue
         mu, sigma = s.mean(), max(s.std(), 1e-9)
         x = scores[y == c]
-        if kind == "gaussian":                                   # eq. (14)
+        if kind == "gaussian":
             eta[y == c] = np.exp(-((x - mu) ** 2) / (2 * sigma ** 2))
-        elif kind == "trapezoid":                                # eq. (15)
+        elif kind == "trapezoid":
             a, b = s.min(), s.max()
             beta, gamma = max(mu - sigma, a + 1e-9), min(mu + sigma, b - 1e-9)
             up = (x - a) / (beta - a)
@@ -64,7 +49,6 @@ class FuzzyTree:
         s = np.asarray(X, dtype=float).ravel()
         y = np.asarray(y).astype(int)
         eta = memberships(s, y, self.membership)
-        # balance the two classes by membership mass
         w = eta.copy()
         total = eta.sum()
         for c in (0, 1):
@@ -86,7 +70,7 @@ class FuzzyTree:
         if stop_now or depth >= self.max_depth or len(s) < 2:
             return leaf
         c0, c1 = np.cumsum(w * (y == 0)), np.cumsum(w * (y == 1))
-        valid = s[:-1] < s[1:]                       # split between distinct scores
+        valid = s[:-1] < s[1:]
         if not valid.any():
             return leaf
         l0, l1 = c0[:-1], c1[:-1]
@@ -97,7 +81,7 @@ class FuzzyTree:
         imp = np.where(valid, imp, np.inf)
         i = int(np.argmin(imp))
         if imp[i] >= _impurity(m0, m1, self.criterion) - 1e-12:
-            return leaf                               # no split reduces impurity
+            return leaf
         thr = (s[i] + s[i + 1]) / 2
         return dict(thr=thr,
                     left=self._grow(s[:i + 1], w[:i + 1], y[:i + 1], depth + 1),

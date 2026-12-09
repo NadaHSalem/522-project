@@ -2,7 +2,7 @@
 Create AITEX tiles, apply optional MPF transforms, and assign patch labels.
 
 Tiles are extracted horizontally using the configured size and stride.
-Only complete tiles are retained; partial tiles at the right image boundary are discarded.
+Only complete tiles are retained. Partial tiles at the right image boundary are discarded.
 Mask overlap determines each tile's clean, ambiguous, or defective label under the configured pixel-count rule.
 """
 
@@ -106,7 +106,7 @@ def extract_tiles(image: np.ndarray) -> list[tuple[int, int, np.ndarray]]:
         gray = gray[:, :, 0]
     if gray.ndim != 2 or gray.shape[0] < TILE_SIZE:
         raise ValueError(
-            f"Expected image at least {TILE_SIZE}px high; got {gray.shape}"
+            f"Expected image at least {TILE_SIZE}px high, got {gray.shape}"
         )
     return [
         (x, 0, gray[:, x : x + TILE_SIZE].astype(np.uint8, copy=False))

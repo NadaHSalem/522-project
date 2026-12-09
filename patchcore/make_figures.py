@@ -1,12 +1,4 @@
 """Paper figures for the PatchCore results, drawn from a variants.py tile_scores.csv.
-
-  fig_roc.pdf      tile-level ROC curves, standard vs in-domain bank, with the calibrated
-                   operating point marked
-  fig_scores.pdf   score distributions of three kinds of tile, one panel per bank (roll bias)
-  fig_example.pdf  one defective image with its tile scores under each bank
-
-Example (from the repo root)
-  python patchcore/make_figures.py --scores patchcore/results/<run>/tile_scores.csv --out figures
 """
 import argparse
 import csv

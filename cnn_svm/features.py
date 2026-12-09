@@ -2,7 +2,7 @@
 Extract fixed ResNet101 fc1000 features for the AITEX tile variants.
 
 The four representations are the unpooled tile, mean-pooled branch, max-pooled branch, and concatenated mean/max branch.
-ResNet101 remains a frozen ImageNet-pretrained feature extractor; this module does not fine-tune it.
+ResNet101 remains a frozen ImageNet-pretrained feature extractor. This module does not fine-tune it.
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def extract_features(
     """
     Extract or load patch embeddings for every configured feature variant.
 
-    Records defines the image order; output_dir stores the compressed cache;
+    Records defines the image order, output_dir stores the compressed cache,
     use_cache controls whether a matching cache is loaded.
 
     Returns: a mapping of variant names to feature matrices,

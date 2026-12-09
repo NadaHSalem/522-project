@@ -1,12 +1,5 @@
 """Rebuild the standard and in-domain PatchCore models that variants.py used for one image, and
 save that image's anomaly maps (one 32x32 patch-distance grid per tile) for plotting.
-
-The splits, folds and model seeds are rebuilt exactly as in variants.py, so the tile scores
-should match the run's tile_scores.csv; the script prints both to check.
-
-Example (from the repo root)
-  python patchcore/export_maps.py --image D/0069_023_02 --seed 0 --out figures/maps_0069.npz \
-      --scores patchcore/results/<run>/tile_scores.csv
 """
 import argparse
 import csv
@@ -45,7 +38,7 @@ def main():
     for unit in make_units(images, "standard", "per-fabric", seed):
         defs = [im for im in unit["test"] if im.defective]
         norms = [im for im in unit["test"] if not im.defective]
-        rng.shuffle(defs)              # advance the fold RNG exactly as variants.py does
+        rng.shuffle(defs)
         rng.shuffle(norms)
         if unit["name"][-2:] != target.fabric:
             continue

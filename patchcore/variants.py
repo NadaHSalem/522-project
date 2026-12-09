@@ -1,27 +1,5 @@
 """Compare memory-bank variants for binary detection (defect vs no defect), all scored on the same
 test sets. Standard protocol, one PatchCore model per fabric.
-
-Per seed and fabric, the defective images and the defect-free test images are split into 2 folds
-by image. Each fold is tested by a model built without that fold's images.
-
-Variants (--variants)
-  base       bank = defect-free bank images (the run.py pipeline), coreset 1%
-  base10     same, coreset 10%
-  indomain   bank = defect-free bank images + defect-free tiles from the OTHER fold's defective
-             images (tiles with or next to a defect pixel are excluded); 1/5 of those donor images
-             go to calibration instead of the bank. Coreset 1%.
-
-Why indomain: the 20 defect-free images of each fabric come from one roll, while many defective
-images were captured from fabric that looks different, so their defect-free tiles get flagged.
-
-Output, in a new folder results/<timestamp>_variants[_<tag>]/:
-  tile_scores.csv  one row per test tile and variant: seed, variant, fabric, image, tile, label, score, thr
-  summary.csv      metrics per variant, mean ± std over seeds
-  per_fabric.csv   tile AUROC per fabric and variant
-  config.json, run.log
-
-Example (from the repo root)
-  python patchcore/variants.py --seeds 0 1 2
 """
 import argparse
 import csv
@@ -35,9 +13,9 @@ import torch
 from sklearn.metrics import average_precision_score, f1_score, precision_score, recall_score, roc_auc_score
 
 sys.path.insert(0, str(Path(__file__).parent))
-from aitex import clean_tiles, index_aitex, load_tiles, make_units  # noqa: E402
-from model import PatchCore  # noqa: E402
-from runlog import make_run_dir  # noqa: E402
+from aitex import clean_tiles, index_aitex, load_tiles, make_units
+from model import PatchCore
+from runlog import make_run_dir
 
 REPO = Path(__file__).resolve().parent.parent
 VARIANTS = ["base", "base10", "indomain"]
@@ -60,7 +38,7 @@ def score_variants(images, seeds, variants, calib_quantile, device, batch_size=1
             folds = [(defs[i::2], norms[i::2]) for i in range(2)]
 
             for var in variants:
-                fixed = None                                  # base/base10: one model for both folds
+                fixed = None
                 for fi, (tdef, tnorm) in enumerate(folds):
                     test = tdef + tnorm
                     if not test:
@@ -97,8 +75,6 @@ def score_variants(images, seeds, variants, calib_quantile, device, batch_size=1
 
 
 def summarize(rows):
-    """Metrics per variant and seed. Scores are divided by each model's threshold, so 1.0 is the
-    decision boundary and fabrics can be pooled."""
     for r in rows:
         r["s"] = float(r["score"]) / float(r["thr"])
         r["y"] = int(r["label"])
@@ -168,7 +144,7 @@ def main():
 
     if args.from_scores:
         rows = list(csv.DictReader(open(args.from_scores, encoding="utf-8")))
-        for r in rows:                        # older files call the column "cond"
+        for r in rows:
             r.setdefault("variant", r.get("cond"))
             r.pop("cond", None)
     else:

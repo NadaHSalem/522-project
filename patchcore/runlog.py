@@ -1,8 +1,4 @@
 """Give every run its own results folder so no run overwrites another.
-
-make_run_dir() creates results/<YYYYmmdd-HHMMSS>_<name>/ and writes:
-  config.json  every command-line argument, plus git commit, device and library versions
-  run.log      a copy of everything the run prints
 """
 import json
 import platform
@@ -35,14 +31,12 @@ def _git(repo, *args):
 
 
 def make_run_dir(base, name, args, repo):
-    """Create a fresh, timestamped run folder, record the configuration and tee stdout/stderr
-    into run.log. Returns the folder's Path."""
-    import torch  # local import: keeps this module light
+    import torch
 
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out = Path(base) / f"{stamp}_{name}"
     n = 1
-    while out.exists():                      # two runs started in the same second
+    while out.exists():
         n += 1
         out = Path(base) / f"{stamp}_{name}_{n}"
     out.mkdir(parents=True)

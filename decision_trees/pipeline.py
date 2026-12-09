@@ -2,19 +2,6 @@
 Supervised fabric defect detection with decision trees on the AITEX dataset
 (after Hanmandlu et al., "Detection of Fabric Defects Using Fuzzy Decision
 Tree", which classifies LBP, LDP, SIFT and SURF texture features).
-
-Images are cut into square patches (tiles), each labelled defective/clean from
-the ground-truth masks and described by a 59-bin LBP histogram. A decision tree
-or random forest classifies each tile, and an image is flagged defective if at
-least k of its tiles are flagged. Defect vs. no defect only.
-
-Usage (from the repository root):
-    python decision_trees/pipeline.py                            # one split, single tree
-    python decision_trees/pipeline.py --model forest --k 2       # best model, one split
-    python decision_trees/pipeline.py --model forest --k 2 --repeats 3   # 15 runs
-    python decision_trees/pipeline.py --model forest --k 2 --lofo        # leave-one-fabric-out
-    python decision_trees/pipeline.py --matching --k 1           # paper's matching-score trees
-Other flags: --patch, --min-px, --max-depth, --seed, --fuzzy (see --help).
 """
 import argparse
 from pathlib import Path
@@ -38,12 +25,8 @@ LBP_P, LBP_R = 8, 1
 LBP_BINS = LBP_P * (LBP_P - 1) + 3  # 59
 
 # Images with known problems in AITEX.
-SKIP_IMAGES = {"0100_025_08"}  # no mask, and the only image of fabric 08
+SKIP_IMAGES = {"0100_025_08"} 
 
-
-# --------------------------------------------------------------------------
-# 1. Loading
-# --------------------------------------------------------------------------
 def parse_name(stem):
     """'0044_019_04' -> (defect_code '019', fabric '04'). Code '000' = no defect."""
     _, defect_code, fabric = stem.split("_")[:3]
@@ -51,13 +34,8 @@ def parse_name(stem):
 
 
 def load_mask(mask_dir, stem, shape):
-    """Binary mask for one defect image: OR of all its mask files.
-
-    Masks are anti-aliased (grey edges) and some are stored with an alpha
-    channel, so read as plain greyscale and threshold at 127.
-    """
     mask = np.zeros(shape, dtype=bool)
-    files = sorted(mask_dir.glob(f"{stem}_mask*.png"))  # _mask, _mask1, _mask2
+    files = sorted(mask_dir.glob(f"{stem}_mask*.png"))
     if not files:
         return None
     for f in files:
@@ -67,9 +45,6 @@ def load_mask(mask_dir, stem, shape):
 
 
 def load_dataset(data_dir):
-    """Return a list of dicts, one per image:
-    name, fabric, defect_code, is_defect, image (uint8 greyscale), mask (bool or None).
-    """
     data_dir = Path(data_dir)
     records = []
 
@@ -92,18 +67,7 @@ def load_dataset(data_dir):
                             is_defect=False, image=image, mask=None))
     return records
 
-
-# --------------------------------------------------------------------------
-# 2. Patches and labels
-# --------------------------------------------------------------------------
 def compute_patches(image, size=256):
-    """Cut an image (or mask) into size x size squares, left to right.
-
-    Rows: the image is 256 tall, so a 256 patch uses all rows; smaller patches
-    also tile vertically. Leftover pixels that don't fill a whole patch are
-    dropped (e.g. the 3796-wide image gives 14 patches at size 256).
-    Returns a list of (patch_index, x0, y0, patch).
-    """
     h, w = image.shape[:2]
     patches = []
     idx = 0
@@ -113,22 +77,11 @@ def compute_patches(image, size=256):
             idx += 1
     return patches
 
-
 def label_patches(mask, size=256, min_px=1):
-    """Cut the mask into the same squares as the photo and label each one.
-
-    Returns (labels, defect_pixel_counts): label 1 if the square holds at
-    least `min_px` defect pixels, else 0.
-    """
     counts = np.array([int(p.sum()) for _, _, _, p in compute_patches(mask, size)])
     return (counts >= min_px).astype(int), counts
 
-
-# --------------------------------------------------------------------------
-# 3. Features
-# --------------------------------------------------------------------------
 def lbp_features(patch):
-    """Equalise the patch, compute LBP codes, return the 59-bin normalised histogram."""
     eq = cv2.equalizeHist(patch)
     codes = local_binary_pattern(eq, LBP_P, LBP_R, method="nri_uniform")
     hist, _ = np.histogram(codes, bins=LBP_BINS, range=(0, LBP_BINS))
@@ -136,12 +89,6 @@ def lbp_features(patch):
 
 
 def build_dataset(records, size=256, min_px=1, features=lbp_features):
-    """Loop over all images and patches. One row per patch.
-
-    Returns X (n_patches x n_features), y (0/1), and a list of per-patch info
-    dicts (image name, fabric, defect code, patch index, defect pixel count)
-    used for splitting by image and tracing results back.
-    """
     X, y, info = [], [], []
     for rec in records:
         patches = compute_patches(rec["image"], size)
@@ -159,35 +106,11 @@ def build_dataset(records, size=256, min_px=1, features=lbp_features):
                              x0=x0, y0=y0, defect_px=int(count)))
     return np.array(X), np.array(y), info
 
-
-# --------------------------------------------------------------------------
-# 4. Split by image
-# --------------------------------------------------------------------------
 def split_by_image(y, groups, n_splits=5, seed=0):
-    """Hold out ~1/n_splits of the images as a test set.
-
-    All patches of an image land on the same side (groups = image name), and
-    defective patches are spread evenly between train and test.
-    Returns (train_idx, test_idx) as patch indices.
-    """
     sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
     return next(sgkf.split(np.zeros(len(y)), y, groups))
 
-
-# --------------------------------------------------------------------------
-# 5. Train and evaluate
-# --------------------------------------------------------------------------
 def fuzzy_weights(X, y):
-    """Per-patch weights for a "fuzzy" tree, after Hanmandlu et al. (eq. 14).
-
-    Every training patch gets a Gaussian membership in its own class:
-    exp(-0.5 * mean squared z-score of its features about the class mean), so
-    typical patches count more and outliers less. Splits are then scored with
-    impurity over this membership mass instead of sample counts, which is the
-    same as training with these weights. Class masses are balanced, replacing
-    class_weight. The paper defines the membership on one matching score; the
-    extension to many features is ours.
-    """
     eta = np.zeros(len(y))
     for c in (0, 1):
         m = y == c
@@ -200,9 +123,6 @@ def fuzzy_weights(X, y):
 
 
 def train(X, y, max_depth=5, seed=0, model="tree", fuzzy=False):
-    """Plain CART tree, or a random forest (300 trees) with model='forest'.
-    Defective patches are rare, so classes are balanced: with class_weight, or
-    with membership weights when fuzzy=True."""
     w = fuzzy_weights(X, y) if fuzzy else None
     if model == "forest":
         rf = RandomForestClassifier(300, min_samples_leaf=3, n_jobs=-1,
@@ -215,15 +135,11 @@ def train(X, y, max_depth=5, seed=0, model="tree", fuzzy=False):
 
 
 def kth_highest(scores, k):
-    """k-th highest value (k=1 is the max); the lowest if fewer than k values."""
     s = np.sort(scores)[::-1]
     return s[min(k, len(s)) - 1]
 
 
 def pick_image_threshold(forest, y, groups, k=1):
-    """Patch-score cutoff for the image rule "defective if at least k patches
-    score >= cutoff", chosen on TRAIN data only using out-of-bag scores (each
-    patch scored by trees that never saw it)."""
     oob = np.nan_to_num(forest.oob_decision_function_[:, 1])
     images = np.unique(groups)
     t = np.array([y[groups == g].max() for g in images])
@@ -232,11 +148,6 @@ def pick_image_threshold(forest, y, groups, k=1):
 
 
 def evaluate(tree, X, y, groups, threshold=None, k=1):
-    """Print patch-level and image-level results.
-
-    Image level: an image is predicted defective if at least k of its patches are,
-    and is truly defective if any of its patches is labelled defective.
-    """
     score = tree.predict_proba(X)[:, 1]
     pred = tree.predict(X) if threshold is None else (score >= threshold).astype(int)
 
@@ -271,11 +182,7 @@ def evaluate(tree, X, y, groups, threshold=None, k=1):
     return pred, score
 
 
-# --------------------------------------------------------------------------
-# 6. Repeated / leave-one-fabric-out evaluation
-# --------------------------------------------------------------------------
 def image_scores(y, score, groups):
-    """Per-image truth and max patch score."""
     images = np.unique(groups)
     t = np.array([y[groups == g].max() for g in images])
     s = np.array([score[groups == g].max() for g in images])
@@ -284,14 +191,6 @@ def image_scores(y, score, groups):
 
 def cross_evaluate(X, y, groups, splits, max_depth=5, seed=0, model="tree", k=1,
                    fuzzy=False):
-    """Train/test on each (train_idx, test_idx) and print mean +- std (over
-    folds) of the image-level and patch-level metrics. The forest's cutoff is
-    picked on each fold's training data only.
-
-    "clean-patch AUROC" is a roll-bias check: each image is scored using only
-    its defect-free patches. A model that finds defects should score near 0.5;
-    a higher value means it separates defective from clean images by something
-    other than the defects themselves (e.g. a different roll of fabric)."""
     rows = []
     for tr, te in splits:
         m = train(X[tr], y[tr], max_depth, seed, model, fuzzy)
@@ -329,14 +228,7 @@ def cross_evaluate(X, y, groups, splits, max_depth=5, seed=0, model="tree", k=1,
     print(f"  patch PR-AUC        {r[5]:.3f} +- {sd[5]:.3f}   (chance = defect rate {r[6]:.3f})")
 
 
-# --------------------------------------------------------------------------
-# 7. Matching-score fuzzy tree (the setting of Hanmandlu et al., Section 4.2)
-# --------------------------------------------------------------------------
 def matching_scores(X, y, groups, fabric, tr, qry):
-    """Matching score of every query tile: its average Euclidean distance to the
-    defect-free TRAINING tiles of the same fabric (tiles of the query's own image
-    are left out). Small = looks like clean fabric ("genuine"); large = does not
-    ("imposter"). Scores are min-max normalised with the training range."""
     ref = tr[y[tr] == 0]
     out = np.zeros(len(qry))
     for f in np.unique(fabric[qry]):
@@ -348,7 +240,6 @@ def matching_scores(X, y, groups, fabric, tr, qry):
 
 
 def matching_variants(max_depth=5, seed=0):
-    """The paper's two memberships x two splitting criteria, and a crisp tree."""
     v = {"Crisp tree": lambda: DecisionTreeClassifier(
         class_weight="balanced", max_depth=max_depth, random_state=seed)}
     for mem in ("gaussian", "trapezoid"):
@@ -358,7 +249,6 @@ def matching_variants(max_depth=5, seed=0):
 
 
 def cross_evaluate_matching(X, y, groups, fabric, splits, k=1, max_depth=5, seed=0):
-    """Same image metrics as cross_evaluate, for trees trained on matching scores."""
     variants = matching_variants(max_depth, seed)
     rows = {name: [] for name in variants}
     for tr, te in splits:
@@ -384,10 +274,6 @@ def cross_evaluate_matching(X, y, groups, fabric, splits, k=1, max_depth=5, seed
         print(f"  {name:22s}  " + "  ".join(f"{x:.3f}" for x in m))
         print(f"  {'   (std over folds)':22s}  " + "  ".join(f"{x:.3f}" for x in sd))
 
-
-# --------------------------------------------------------------------------
-# Pipeline
-# --------------------------------------------------------------------------
 def training_pipeline(data_dir, size=256, min_px=1, max_depth=5, seed=0, model="tree",
                       repeats=0, lofo=False, k=1, fuzzy=False, matching=False):
     records = load_dataset(data_dir)

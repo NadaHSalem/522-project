@@ -1,36 +1,4 @@
 """Run PatchCore on AITEX and evaluate Task A (defect-free vs defective) on 256x256 tiles.
-
-Protocols
-  standard  per fabric, defect-free images split by image into bank / calibration / test
-            (default 60/15/25 %); every defective image of that fabric goes to test.
-  lofo      leave-one-fabric-out: bank and calibration from six fabrics, test on all images
-            of the seventh (RQ2).
-Banks
-  per-fabric  one PatchCore model per fabric (standard protocol only)
-  shared      one model whose memory bank is the union of per-fabric coresets
-
-Extra bank data (--bank-extra, standard protocol only)
-  none        memory bank = defect-free bank images only (default)
-  indomain    the test images of each model are split into 2 folds by image. Each fold is scored
-              by a model whose bank also holds defect-free tiles (no defect pixel, not next to one)
-              from the OTHER fold's defective images; 1/5 of those donor images go to calibration
-              instead. The defect-free AITEX images of a fabric all come from one roll, while many
-              defective images were captured from fabric that looks different; this gives the
-              bank examples of those conditions. No test image's own tiles are ever in its bank.
-
-Threshold: the --calib-quantile of tile scores on the held-out defect-free calibration images,
-so no test labels are used. "oracle_*" columns use the best-F1 threshold on the test set and are
-an upper bound only. Pooled ("all") metrics use score / threshold so scores from different
-per-fabric models are on one scale.
-
-Examples (from the repo root)
-  python patchcore/run.py --seeds 0 --fabrics 00            # quick smoke test
-  python patchcore/run.py                                   # standard, per-fabric, 5 seeds
-  python patchcore/run.py --bank shared
-  python patchcore/run.py --protocol lofo
-
-Each run writes to its own folder, results/<timestamp>_<protocol>_<bank>[_<tag>]/, with
-config.json (all settings, git commit, GPU) and run.log next to the CSVs. Nothing is overwritten.
 """
 import argparse
 import csv
@@ -44,9 +12,9 @@ import torch
 from sklearn.metrics import f1_score, precision_recall_curve, precision_score, recall_score, roc_auc_score
 
 sys.path.insert(0, str(Path(__file__).parent))
-from aitex import clean_tiles, index_aitex, load_tiles, make_units  # noqa: E402
-from model import PatchCore  # noqa: E402
-from runlog import make_run_dir  # noqa: E402
+from aitex import clean_tiles, index_aitex, load_tiles, make_units
+from model import PatchCore
+from runlog import make_run_dir
 
 REPO = Path(__file__).resolve().parent.parent
 

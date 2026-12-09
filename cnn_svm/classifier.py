@@ -2,7 +2,7 @@
 Build the patch-level SVM and calculate binary-classification metrics.
 
 The same metric helper is used for patch-level and image-level predictions.
-ROC-AUC and average precision use continuous decision scores; the remaining
+ROC-AUC and average precision use continuous decision scores: the remaining
 classification metrics use the supplied hard predictions.
 """
 

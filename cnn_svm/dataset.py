@@ -47,8 +47,8 @@ def load_records() -> tuple[list[ImageRecord], list[dict]]:
     Discover eligible images and return records plus exclusion reasons.
 
     Defective images without masks or with empty masks are excluded.
-    Only the configured fabric identifiers are included;
-    normal images are searched recursively beneath their data directory.
+    Only the configured fabric identifiers are included.
+    Normal images are searched recursively beneath their data directory.
     """
     records: list[ImageRecord] = []
     excluded: list[dict] = []

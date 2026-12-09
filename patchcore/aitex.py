@@ -1,14 +1,5 @@
-"""AITEX loading, 256x256 tiling, tile labels from masks, and grouped splits.
-
-Filenames are NNNN_DDD_FF.png: image id, defect code (000 = defect-free) and fabric code.
-Data quirks handled here (checked against the copy in this repo):
-  * some images and masks are RGBA -> read as grayscale;
-  * masks are anti-aliased (not just 0/255) -> defect pixel = value > 127;
-  * 0044 and 0097 have two masks (_mask1, _mask2) -> union;
-  * 0100_025_08 has no mask (and is the only fabric-08 image) -> skipped;
-  * 0106_010_03 has an all-empty mask -> skipped;
-  * 0094 is 3796 px wide -> the partial last tile is dropped;
-  * NODefect .../0018_00_01.png is a stray duplicate with a non-standard name -> skipped.
+"""
+AITEX loading, 256x256 tiling, tile labels from masks, and grouped splits.
 """
 import re
 from dataclasses import dataclass, field
@@ -23,16 +14,16 @@ NAME_RE = re.compile(r"^(\d{4})_(\d{3})_(\d{2})$")
 
 @dataclass
 class AitexImage:
-    key: str                 # unique id, e.g. "D/0044_019_04" or "N/2306881-210020u/0001_000_05"
+    key: str
     path: Path
-    fabric: str              # "00".."06"
-    defect_code: str         # "000" for defect-free
+    fabric: str
+    defect_code: str
     mask_paths: list = field(default_factory=list)
     # filled by load_tiles()
-    tiles: np.ndarray = None       # (n, 256, 256) uint8
-    masks: np.ndarray = None       # (n, 256, 256) bool, defective images only
-    defect_px: np.ndarray = None   # (n,) defect pixels per tile
-    labels: np.ndarray = None      # (n,) 1 defective, 0 normal, -1 ambiguous (excluded)
+    tiles: np.ndarray = None
+    masks: np.ndarray = None
+    defect_px: np.ndarray = None
+    labels: np.ndarray = None
 
     @property
     def defective(self):
@@ -40,7 +31,6 @@ class AitexImage:
 
 
 def index_aitex(root):
-    """Return (images, skipped) where skipped is a list of (path, reason)."""
     root = Path(root)
     images, skipped = [], []
     for p in sorted((root / "NODefect_images").rglob("*.png")):
@@ -68,19 +58,12 @@ def index_aitex(root):
 
 
 def _grid(a):
-    """Cut a 2-D array into non-overlapping TILE x TILE tiles (row-major), dropping partial edges."""
     r, c = a.shape[0] // TILE, a.shape[1] // TILE
     a = a[:r * TILE, :c * TILE]
     return a.reshape(r, TILE, c, TILE).swapaxes(1, 2).reshape(r * c, TILE, TILE)
 
 
 def load_tiles(images, min_defect_px=4):
-    """Load every image, tile it, and label tiles from the mask. Returns (kept, skipped);
-    defective images whose mask is empty are skipped.
-
-    A tile is defective if it has >= min_defect_px defect pixels, normal if it has none, and
-    ambiguous (label -1, left out of tile-level metrics) in between.
-    """
     kept, skipped = [], []
     for im in images:
         gray = cv2.imread(str(im.path), cv2.IMREAD_GRAYSCALE)
@@ -107,17 +90,9 @@ def load_tiles(images, min_defect_px=4):
 
 
 def clean_tiles(im):
-    """Tiles of a defective image that have no defect pixel and are not next to a tile that has
-    one (masks can miss the edges of a defect). Used as extra in-domain defect-free examples."""
     bad = im.defect_px > 0
     near = bad | np.r_[bad[1:], False] | np.r_[False, bad[:-1]]
     return im.tiles[~near]
-
-
-# --------------------------------------------------------------------------- splits
-# A "unit" is one PatchCore model: the images whose tiles build its memory bank (grouped by
-# fabric, one coreset per group), held-out defect-free images used to calibrate the threshold,
-# and the test images. Splits are by whole source image, so no tile leaks across sets.
 
 def _split_normals(normals, rng, test_frac, calib_frac):
     normals = list(normals)
@@ -128,7 +103,6 @@ def _split_normals(normals, rng, test_frac, calib_frac):
 
 
 def make_units(images, protocol, bank, seed, test_frac=0.25, calib_frac=0.15):
-    """protocol: 'standard' or 'lofo'; bank: 'per-fabric' or 'shared' (lofo is always shared)."""
     rng = np.random.default_rng(seed)
     fabrics = sorted({im.fabric for im in images})
     normals = {f: sorted((im for im in images if im.fabric == f and not im.defective), key=lambda i: i.key)
@@ -147,7 +121,6 @@ def make_units(images, protocol, bank, seed, test_frac=0.25, calib_frac=0.15):
     if protocol == "lofo":
         units = []
         for held in fabrics:
-            # the held-out fabric is entirely test; the others split into bank / calibration only
             parts = {f: _split_normals(normals[f], rng, 0.0, calib_frac) for f in fabrics if f != held}
             units.append(dict(name=f"heldout{held}", bank={f: p[0] for f, p in parts.items()},
                               calib=sum((p[1] for p in parts.values()), []),

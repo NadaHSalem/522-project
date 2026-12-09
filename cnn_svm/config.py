@@ -26,7 +26,7 @@ def find_dataset_root() -> Path:
     """
     Resolve the dataset directory from the environment or project location.
 
-    AITEX_DATASET_DIR takes precedence; otherwise parent directories are searched for an aitex-dataset folder.
+    AITEX_DATASET_DIR takes precedence. otherwise parent directories are searched for an aitex-dataset folder.
     """
     configured = os.environ.get("AITEX_DATASET_DIR")
     if configured:
@@ -55,7 +55,6 @@ POOL_WINDOW = 3
 MASK_PIXEL_THRESHOLD = 127
 MIN_DEFECT_PIXELS_PER_PATCH = 4
 AMBIGUOUS_MIN_PIXELS = 1
-# Empty-mask defective images are excluded from both patch- and image-level evaluation.
 EXCLUDE_EMPTY_MASK_IMAGES = True
 CNN_BATCH_SIZE = 2
 
@@ -75,7 +74,7 @@ CACHE_VERSION = 2
 CACHE_NAME = "aitex_mpf_ablation_features_v2.npz"
 
 # Image-level threshold is calibrated using OOF training-image scores only.
-# Fold stratification uses the binary image label; source images remain grouped.
+# Fold stratification uses the binary image label. Source images remain grouped.
 TARGET_IMAGE_FALSE_POSITIVE_RATE = 0.05
 CALIBRATION_FOLDS = 5
 REPEATED_CV_FOLDS = 5
